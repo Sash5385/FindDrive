@@ -6,6 +6,11 @@ Format: `[YY.MM.NN]` — рік.місяць.порядковий_номер_р�
 
 ---
 
+## [24.06.418] — 2026-12-10
+
+### Added
+- Workflow `Android vitals` (`.github/workflows/android-vitals.yml` + `scripts/play-vitals.mjs`): щопонеділка звіт з Play Developer Reporting API для FindDrive, DrivePad Інструктор і DrivePad — креші/ANR (7 днів) з порогами Google Play і топ-10 помилок у Summary запуску
+
 ## [24.06.417] — 2026-11-26
 
 ### Added

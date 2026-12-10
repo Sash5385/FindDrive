@@ -1,0 +1,31 @@
+name: Android vitals
+
+# Щотижневий звіт: креші, ANR і топ помилок з Google Play (Play Developer Reporting API).
+# Секрет PLAY_SERVICE_ACCOUNT_JSON: сервісному акаунту в Play Console → Користувачі й дозволи
+# має бути надано «Перегляд даних застосунку» для кожного застосунку зі списку PACKAGES.
+on:
+  schedule:
+    - cron: "17 6 * * 1" # понеділок, ~09:17 за Києвом
+  workflow_dispatch:
+    inputs:
+      packages:
+        description: "Пакети через кому"
+        default: "ua.in.finddrive.app,ua.com.drivepad.admin,ua.com.drivepad.app"
+
+jobs:
+  vitals:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 20 }
+      - name: Звіт
+        env:
+          PLAY_SERVICE_ACCOUNT_JSON: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
+          PACKAGES: ${{ inputs.packages || 'ua.in.finddrive.app,ua.com.drivepad.admin,ua.com.drivepad.app' }}
+        run: node scripts/play-vitals.mjs | tee vitals.md >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        continue-on-error: true
+        with:
+          name: android-vitals
+          path: vitals.md
