@@ -39,13 +39,15 @@ const PAGES = {
       { name: 'футер "Карта" → інфо-модалка',                   click: 'a[onclick*="_openInfoModal(\'map\')"]',         expect: '#info-modal[style*="flex"]' },
       { name: 'футер "Про нас" → інфо-модалка',                 click: 'a[onclick*="_openInfoModal(\'about\')"]',       expect: '#info-modal[style*="flex"]' },
       { name: 'футер "Контакти" → інфо-модалка',                click: 'a[onclick*="_openInfoModal(\'contacts\')"]',    expect: '#info-modal[style*="flex"]' },
-      { name: 'футер "Конфіденційність" → інфо-модалка',        click: 'a[onclick*="_openInfoModal(\'privacy\')"]',     expect: '#info-modal[style*="flex"]' },
       { name: 'футер "Умови партнерства" → інфо-модалка',       click: 'a[onclick*="_openInfoModal(\'partnership\')"]', expect: '#info-modal[style*="flex"]' },
-      { name: 'футер "Умови" → інфо-модалка',                   click: 'a[onclick*="_openInfoModal(\'terms\')"]',       expect: '#info-modal[style*="flex"]' },
       { name: 'картка інструктора "Записатись" → instr-profile', click: '.instr-card .btn-book', expect: '#instr-profile.open', optional: true },
       { name: 'картка школи → school-profile', click: '.school-card', expect: '#school-profile.open', optional: true },
     ],
+    // «Конфіденційність» і «Умови» — окремі сторінки, а не модалки: перевіряємо посилання у футері й саму сторінку
+    links: ['privacy.html', 'terms.html'],
   },
+  'privacy.html': { elements: ['h1'], interactions: [] },
+  'terms.html': { elements: ['h1'], interactions: [] },
   'admin.html': {
     elements: ['#auth-gate', '#btn-google-login'],
     interactions: [],
@@ -70,6 +72,12 @@ async function checkPage(browser, file, cfg) {
       const count = await page.locator(sel).count();
       if (count === 0) { console.error(`  ✗ елемент не знайдено: ${sel}`); failed = true; }
       else console.log(`  ✓ ${sel}`);
+    }
+
+    for (const file of cfg.links || []) {
+      const ok = await page.locator(`a.footer-link[href="/${file}"]:visible`).count() > 0 && fs.existsSync(path.join(root, file));
+      if (ok) console.log(`  ✓ футер → ${file}`);
+      else { console.error(`  ✗ футер → ${file}: немає видимого посилання або файлу`); failed = true; }
     }
 
     for (const step of cfg.interactions) {
