@@ -1817,7 +1817,7 @@ footer{background:var(--white);border-top:.5px solid var(--border);padding:52px 
     </div>
   </div>
   <div class="footer-bottom">
-    <div class="footer-copy">© 2025 FindDrive. Всі права захищено. <span class="footer-version" id="version-badge" title="Натисніть для оновлення сторінки">v24.06.418</span></div>
+    <div class="footer-copy">© 2025 FindDrive. Всі права захищено. <span class="footer-version" id="version-badge" title="Натисніть для оновлення сторінки">v24.06.419</span></div>
     <button class="problem-banner-btn" style="margin-right:60px" onclick="window._openProblemModal()">Виникли проблеми?</button>
   </div>
 </footer>
@@ -6300,7 +6300,7 @@ function getDateAvail(instr, dateStr) {
     if (!ov || ov.open === false) return null;
     if (ov.openSlots) {
       if (!ov.openSlots.length) return null;
-      return { openSlots: ov.openSlots, breakFrom: ov.breakFrom||'', breakTo: ov.breakTo||'', location: ov.location||'', locationLat: ov.locationLat||null, locationLng: ov.locationLng||null, durations: ov.durations||null };
+      return { openSlots: ov.openSlots, slotDurations: instr.id4Linked ? (ov.slotDurations||null) : null, breakFrom: ov.breakFrom||'', breakTo: ov.breakTo||'', location: ov.location||'', locationLat: ov.locationLat||null, locationLng: ov.locationLng||null, durations: ov.durations||null };
     }
     if ((ov.from || ov.to) && !instr.id4Linked) { // для ID4-інструктора слоти лише з синхронізації (openSlots)
       return { from: ov.from||instr.time_from, to: ov.to||instr.time_to, location: ov.location||'', durations: ov.durations||null };
@@ -6422,6 +6422,8 @@ window._pickDate = async function(instrId, dateStr) {
   const lessonMin = window._bkPickedDur || (availDurs?.[0]) || window._clientProfile?.lessonDuration || d.lessonDuration || 60;
   window._bkActiveDur = lessonMin;
   window._bkPickedDur = null;
+  // Розтягнутий слот з ID4Drive бронюється лише цілим блоком — своєю тривалістю
+  const ownDur = s => Number(avail.slotDurations?.[s]) || 0;
   const busy = await getBusySlots(instrId, dateStr);
   const busyTimes = busy.map(b => b.time);
   const slotsPerLesson = Math.max(1, Math.round(lessonMin / 30));
@@ -6441,11 +6443,12 @@ window._pickDate = async function(instrId, dateStr) {
     const avSet = new Set(avail.openSlots);
     let av = avail.openSlots.slice().sort();
     // Filter out slots that conflict with existing bookings
-    if (slotsPerLesson > 1) {
+    if (slotsPerLesson > 1 || avail.slotDurations) {
       av = av.filter(s => {
+        const need = ownDur(s) ? Math.ceil(ownDur(s) / 30) : slotsPerLesson;
         const [h,m] = s.split(':').map(Number);
         const _bt = h*60+m;
-        for (let i = 0; i < slotsPerLesson; i++) {
+        for (let i = 0; i < need; i++) {
           const nx = _bt+i*30;
           const si = `${String(Math.floor(nx/60)).padStart(2,'0')}:${String(nx%60).padStart(2,'0')}`;
           if (busyExpanded.has(si)) return false;
@@ -6457,6 +6460,7 @@ window._pickDate = async function(instrId, dateStr) {
     }
     // Gap-prevention filter: hide slots that would leave a gap < lessonMin
     av = av.filter(s => {
+      if (ownDur(s)) return true;
       const [h,m] = s.split(':').map(Number);
       return _noGapConflict(h*60+m, lessonMin, busy);
     });
@@ -6489,7 +6493,7 @@ window._pickDate = async function(instrId, dateStr) {
       ${slots.map(t => {
         const taken = busyTimes.includes(t);
         return `<button class="slot-chip${taken?' is-busy':''}" ${taken?'disabled':''}
-          onclick="window._selectSlot('${esc(instrId)}','${esc(dateStr)}','${esc(t)}',this)">${t}</button>`;
+          onclick="window._selectSlot('${esc(instrId)}','${esc(dateStr)}','${esc(t)}',this)">${t}${ownDur(t) ? ` · ${String(ownDur(t)/60).replace('.',',')} год` : ''}</button>`;
       }).join('')}
     </div>
     <div id="booking-confirm" style="display:none;margin-top:16px">
@@ -6541,7 +6545,7 @@ window._bookSlot = async function(instrId, dateStr, time) {
     if (btn) { btn.disabled = false; btn.innerHTML = '<i class="ti ti-calendar-check"></i> Підтвердити запис'; }
     return;
   }
-  const dur = window._bkActiveDur || window._clientProfile?.lessonDuration || d?.lessonDuration || 60;
+  const dur = Number(avail?.slotDurations?.[time]) || window._bkActiveDur || window._clientProfile?.lessonDuration || d?.lessonDuration || 60;
   try {
     await addDoc(collection(db, 'bookings'), {
       instructorId:     instrId,

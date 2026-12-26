@@ -181,7 +181,7 @@ async function slotsSyncHandler(body) {
     if (!snap.exists) return { changed: [], skipped: [] };
     const data = snap.data();
     const r = H.buildAvailabilityUpdates({
-      availability: data.availability, profile: data, dates, occupied, todayStr,
+      availability: data.availability, profile: data, dates, durations: body.durations, occupied, todayStr,
       syncedAt: admin.firestore.Timestamp.now(),
     });
     if (r.changed.length) tx.update(ref, r.updates);

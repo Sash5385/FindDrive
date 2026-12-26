@@ -129,6 +129,16 @@ function cleanSlots(arr) {
   return [...new Set(arr.filter(s => typeof s === 'string' && TIME_RE.test(s)))].sort();
 }
 
+// Тривалості розтягнутих слотів ID4 ({ 'HH:MM': хв }): лише для відкритих слотів і лише не 60 хв; null — таких немає
+function cleanDurations(map, slots) {
+  const out = {};
+  for (const s of slots) {
+    const d = Number(map && typeof map === 'object' ? map[s] : NaN);
+    if (Number.isInteger(d) && d !== 60 && d >= 30 && d <= 480 && d % 30 === 0) out[s] = d;
+  }
+  return Object.keys(out).length ? out : null;
+}
+
 // Локація за замовчуванням для дати без власної: найближча ПОПЕРЕДНЯ дата з точкою,
 // інакше перша точка зустрічі з профілю. Повертає {location, locationLat, locationLng} або null.
 function pickDefaultLocation(availability, dateStr, profile) {
@@ -144,10 +154,11 @@ function pickDefaultLocation(availability, dateStr, profile) {
 }
 
 // Зливає слоти з ID4 у запис availability[date], зберігаючи все існуюче (локацію, перерву, тривалості).
-function mergeAvailability(existing, slots, defaultLoc, syncedAt) {
+function mergeAvailability(existing, slots, defaultLoc, syncedAt, slotDurations = null) {
   const merged = { ...(existing || {}) };
   delete merged.open; // "день вихідний" не має перекривати синхронізовані слоти
   merged.openSlots = slots;
+  if (slotDurations) merged.slotDurations = slotDurations; else delete merged.slotDurations;
   merged.source = 'id4';
   merged.syncedAt = syncedAt;
   if (!merged.locationLat && defaultLoc) {
@@ -163,22 +174,29 @@ const sameList = (a, b) => a.length === b.length && a.every((v, i) => v === b[i]
 // Будує оновлення availability.<date> для всіх дат запиту.
 // dates: { 'YYYY-MM-DD': ['HH:MM'] }; occupied: date -> Set слотів, що зайняті бронями FD.
 // Повертає { updates: {'availability.<date>': obj}, changed:[dates], skipped:[dates] }.
-function buildAvailabilityUpdates({ availability, profile, dates, occupied, todayStr, syncedAt }) {
+function buildAvailabilityUpdates({ availability, profile, dates, durations, occupied, todayStr, syncedAt }) {
   const work = { ...(availability || {}) }; // локальна копія — наступні дати успадковують локацію попередніх
   const updates = {}, changed = [], skipped = [];
   const maxDate = addDaysStr(todayStr, SYNC_WINDOW_DAYS + 5);
   for (const date of Object.keys(dates || {}).sort()) {
     if (!DATE_RE.test(date) || date < todayStr || date > maxDate) { skipped.push(date); continue; }
     const occ = (occupied && occupied[date]) || new Set();
-    const slots = cleanSlots(dates[date]).filter(s => !occ.has(s));
+    const durs = (durations && durations[date]) || {};
+    // Розтягнутий слот зайнятий, якщо бронь FD накриває будь-яку його частину
+    const slots = cleanSlots(dates[date]).filter(s => {
+      const n = Math.max(1, Math.ceil(((cleanDurations(durs, [s]) || {})[s] || 30) / 30));
+      return !Array.from({ length: n }, (_, i) => minToSlot(slotToMin(s) + i * 30)).some(x => occ.has(x));
+    });
+    const slotDurations = cleanDurations(durs, slots);
     const existing = work[date];
     if (!slots.length && !(existing && (existing.source === 'id4' || (existing.openSlots && existing.openSlots.length)))) {
       continue; // нічого відкривати й нічого закривати — не створюємо порожній запис
     }
-    const merged = mergeAvailability(existing, slots, pickDefaultLocation(work, date, profile), syncedAt);
+    const merged = mergeAvailability(existing, slots, pickDefaultLocation(work, date, profile), syncedAt, slotDurations);
     const prevSlots = (existing && Array.isArray(existing.openSlots)) ? existing.openSlots : [];
     const same = existing && existing.source === 'id4' && existing.open == null
       && sameList(prevSlots, slots)
+      && slots.every(s => ((existing.slotDurations || {})[s] || 60) === ((slotDurations || {})[s] || 60))
       && (existing.locationLat || null) === (merged.locationLat || null);
     if (same) continue;
     work[date] = merged;
@@ -193,5 +211,5 @@ module.exports = {
   kyivOffsetMs, kyivToUtcMs, kyivDateStr, addDaysStr,
   canClientCancel, isActive, isTrustedClient, decideNewBooking, isPendingExpired,
   isSyncOriginChange, id4ActionForUpdate,
-  occupiedFromBookings, cleanSlots, pickDefaultLocation, mergeAvailability, buildAvailabilityUpdates,
+  occupiedFromBookings, cleanSlots, cleanDurations, pickDefaultLocation, mergeAvailability, buildAvailabilityUpdates,
 };

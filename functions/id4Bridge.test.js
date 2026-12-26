@@ -202,6 +202,20 @@ test('buildAvailabilityUpdates: без змін — без запису; дат�
   assert.deepEqual(r.skipped.sort(), ['2026-06-01', '2027-01-01', 'garbage']);
 });
 
+test('buildAvailabilityUpdates: тривалості розтягнутих слотів зберігаються, змінюються і зникають', () => {
+  const D = '2026-06-12';
+  const run = (availability, durations, occupied = {}) => H.buildAvailabilityUpdates({
+    availability, profile: {}, todayStr: TODAY, syncedAt: TS, occupied, durations, dates: { [D]: ['09:00', '14:00'] },
+  });
+  const a = run({ [D]: loc }, { [D]: { '09:00': 120, '14:00': 60, '10:00': 90, 'x': 5 } }).updates[`availability.${D}`];
+  assert.deepEqual(a.slotDurations, { '09:00': 120 });
+  assert.equal(run({ [D]: a }, { [D]: { '09:00': 120 } }).changed.length, 0);
+  assert.deepEqual(run({ [D]: a }, { [D]: { '09:00': 90 } }).updates[`availability.${D}`].slotDurations, { '09:00': 90 });
+  assert.equal('slotDurations' in run({ [D]: a }, undefined).updates[`availability.${D}`], false); // старий ID4 без тривалостей
+  const occ = H.occupiedFromBookings([{ date: D, time: '10:00', duration: 60, status: 'confirmed' }]);
+  assert.deepEqual(run({ [D]: loc }, { [D]: { '09:00': 120 } }, occ).updates[`availability.${D}`].openSlots, ['14:00']);
+});
+
 test('buildAvailabilityUpdates: слоти, зайняті бронями FD, прибираються (з урахуванням тривалості)', () => {
   const occupied = H.occupiedFromBookings([
     { date: '2026-06-12', time: '10:00', duration: 120, status: 'confirmed' },
