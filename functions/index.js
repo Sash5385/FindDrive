@@ -473,6 +473,10 @@ exports.cleanupBoardPosts = onSchedule(
       if (opsInBatch >= 400) { await batch.commit(); batch = admin.firestore().batch(); opsInBatch = 0; }
     }
     if (opsInBatch > 0) await batch.commit();
+    // Старі токени календаря з публічних анкет (тепер вони в instructorPrivate) — прибираємо
+    const leak = await admin.firestore().collection('instructors').where('calToken', '!=', '').get();
+    for (const d of leak.docs) await d.ref.update({ calToken: admin.firestore.FieldValue.delete() });
+    if (leak.size) console.log('cleanupBoardPosts: прибрано calToken з анкет:', leak.size);
     console.log(`cleanupBoardPosts: видалено ${removed} прострочених оголошень`);
   }
 );
