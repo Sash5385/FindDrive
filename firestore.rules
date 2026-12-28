@@ -92,6 +92,10 @@ service cloud.firestore {
       allow delete: if isAdmin();
     }
 
+    // Закриті дані інструктора (токен календарного фіда) — лише сам інструктор і адмін
+    match /instructorPrivate/{instrId} {
+      allow get, write: if isAdmin() || isInstructor(instrId);
+    }
     match /schools/{docId} {
       allow get: if isAdmin()
               || resource.data.status == 'approved'

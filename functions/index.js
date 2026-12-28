@@ -52,9 +52,10 @@ async function getInstrUserId(instrId) {
 const ADMIN_EMAIL = 'sash5385@gmail.com';
 
 // Повертає uid адміна по email (шукаємо в users, бо саме там зберігається fcmToken)
+// uid адміна — з Firebase Auth, а не з users/{uid}.email: свій users-документ кожен пише сам,
+// і хтось міг вписати туди email адміна й отримувати адмінські пуші (анкети з телефонами)
 async function getAdminUid() {
-  const snap = await admin.firestore().collection('users').where('email', '==', ADMIN_EMAIL).limit(1).get();
-  return snap.empty ? null : snap.docs[0].id;
+  try { return (await admin.auth().getUserByEmail(ADMIN_EMAIL)).uid; } catch { return null; }
 }
 
 // Firestore-тригери гарантують доставку "щонайменше один раз" — той самий event.id
@@ -374,9 +375,10 @@ exports.icsFeed = functionsV1.region('europe-west1').https.onRequest(async (req,
   try {
     let calName = 'FindDrive', bookings = [];
 
-    const instrSnap = await admin.firestore().collection('instructors').where('calToken', '==', token).limit(1).get();
-    if (!instrSnap.empty) {
-      const instr = instrSnap.docs[0];
+    // Токен інструктора — лише з закритого instructorPrivate (старі токени з публічних анкет не діють)
+    const privSnap = /^[0-9a-f]{48}$/.test(token) ? await admin.firestore().collection('instructorPrivate').where('calToken', '==', token).limit(1).get() : { empty: true };
+    const instr = privSnap.empty ? null : await admin.firestore().collection('instructors').doc(privSnap.docs[0].id).get();
+    if (instr && instr.exists) {
       if (instr.data().calendarSyncEnabled === false) { res.status(403).send('Sync disabled'); return; }
       calName = `FindDrive — ${instr.data().name || 'Інструктор'}`;
       const [s1, s2] = await Promise.all([

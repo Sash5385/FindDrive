@@ -1817,7 +1817,7 @@ footer{background:var(--white);border-top:.5px solid var(--border);padding:52px 
     </div>
   </div>
   <div class="footer-bottom">
-    <div class="footer-copy">© 2025 FindDrive. Всі права захищено. <span class="footer-version" id="version-badge" title="Натисніть для оновлення сторінки">v24.06.423</span></div>
+    <div class="footer-copy">© 2025 FindDrive. Всі права захищено. <span class="footer-version" id="version-badge" title="Натисніть для оновлення сторінки">v24.06.424</span></div>
     <button class="problem-banner-btn" style="margin-right:60px" onclick="window._openProblemModal()">Виникли проблеми?</button>
   </div>
 </footer>
@@ -5848,11 +5848,32 @@ function renderClientCalCard(user, ud) {
   el.innerHTML = _calSyncCardHtml(!!ud.calendarSyncEnabled, ud.calToken, 'client');
   _wireCalToggle('client', doc(db, 'users', user.uid), ud, () => renderClientCalCard(user, ud));
 }
-function renderInstrCalCard(instr) {
+// Токен фіда інструктора — у закритому instructorPrivate/{id} (анкета інструктора публічна, і токен з неї
+// давав будь-кому календар з іменами учнів). Прапорець calendarSyncEnabled лишається в анкеті.
+async function renderInstrCalCard(instr) {
   const el = document.getElementById('cab-instr-cal');
   if (!el) return;
-  el.innerHTML = _calSyncCardHtml(!!instr.calendarSyncEnabled, instr.calToken, 'instr');
-  _wireCalToggle('instr', doc(db, 'instructors', instr.id), instr, () => renderInstrCalCard(instr));
+  const pref = doc(db, 'instructorPrivate', instr.id);
+  let priv = {};
+  try { priv = (await getDoc(pref)).data() || {}; } catch (e) { window._logErr?.('instr_cal_private', e); }
+  if (instr.calendarSyncEnabled && !priv.calToken) {
+    // старий токен з публічної анкети більше не діє — видаємо новий
+    priv.calToken = _genCalToken();
+    await setDoc(pref, { calToken: priv.calToken }, { merge: true }).catch(e => window._logErr?.('instr_cal_token', e));
+  }
+  el.innerHTML = _calSyncCardHtml(!!instr.calendarSyncEnabled, priv.calToken, 'instr');
+  const box = { calToken: priv.calToken };
+  const t = document.getElementById('instr-cal-toggle');
+  t?.addEventListener('change', async () => {
+    const wantOn = t.checked; t.disabled = true;
+    try {
+      if (wantOn && !box.calToken) { box.calToken = _genCalToken(); await setDoc(pref, { calToken: box.calToken }, { merge: true }); }
+      await setDoc(doc(db, 'instructors', instr.id), { calendarSyncEnabled: wantOn }, { merge: true });
+      instr.calendarSyncEnabled = wantOn;
+      renderInstrCalCard(instr);
+      showToast(wantOn ? 'Синхронізацію увімкнено' : 'Синхронізацію вимкнено', '', 'success');
+    } catch (e) { t.checked = !wantOn; t.disabled = false; showToast('Помилка', e.message || String(e), 'error'); }
+  });
 }
 
 // --- Пікер філій-шпильок на карті (реєстрація школи + кабінет школи) ---
