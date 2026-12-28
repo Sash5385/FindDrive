@@ -66,6 +66,7 @@ service cloud.firestore {
                || (request.auth != null && resource.data.userId == request.auth.uid)
                || (request.auth != null && emailIs(resource.data.email));
       allow create: if request.resource.data.status == 'pending'
+                    && safeId(docId)
                     && request.resource.data.get('id4Linked', false) != true;
       allow update: if isAdmin()
                  || (request.auth != null
@@ -105,7 +106,7 @@ service cloud.firestore {
                || resource.data.status == 'approved'
                || (request.auth != null && resource.data.userId == request.auth.uid)
                || (request.auth != null && emailIs(resource.data.email));
-      allow create: if request.resource.data.status == 'pending';
+      allow create: if request.resource.data.status == 'pending' && safeId(docId);
       allow update: if isAdmin()
                  || (request.auth != null
                      && resource.data.userId == request.auth.uid
@@ -135,6 +136,7 @@ service cloud.firestore {
                || isInstructor(resource.data.instructorId);
       allow create: if request.auth != null
                     && request.resource.data.clientId == request.auth.uid
+                    && safeId(bookingId) && safeId(request.resource.data.get('instructorId', ''))
                     && request.resource.data.status == 'pending';
       allow update: if isAdmin();
       // Для інструктора, зв'язаного з ID4Drive, пряме скасування клієнтом заборонене —
@@ -187,13 +189,21 @@ service cloud.firestore {
       allow read: if true;
       allow create: if request.auth != null
                     && request.resource.data.authorId == request.auth.uid
+                    && safeId(postId)
+                    && (request.resource.data.get('instrId', null) == null || safeId(request.resource.data.instrId))
                     && request.resource.data.kind in ['offer', 'request'];
-      allow update, delete: if request.auth != null
+      allow delete: if request.auth != null
                     && (resource.data.authorId == request.auth.uid || isAdmin());
+      allow update: if request.auth != null
+                    && (resource.data.authorId == request.auth.uid || isAdmin())
+                    && (request.resource.data.get('instrId', null) == null || safeId(request.resource.data.instrId));
     }
 
     // Автоматичні звіти про помилки з клієнта (window.onerror, unhandledrejection, _logErr).
     // Створити може будь-хто (лише з обмеженим набором полів і розмірів), читає/керує адмін.
+    // Ідентифікатори, які сторінки вставляють в onclick='…' — лише безпечні символи (як автоid Firestore),
+    // інакше id з лапкою виконав би чужий код у браузері інструктора/адміна (XSS)
+    function safeId(s) { return s is string && s.matches('^[A-Za-z0-9_-]{1,64}$'); }
     function optStr(v, n) { return v == null || (v is string && v.size() <= n); }
     match /errorLogs/{logId} {
       allow create: if request.resource.data.keys().hasOnly(['code','context','message','stack','url','ua','version','fp','uid','email','status','createdAt'])
@@ -232,8 +242,10 @@ service cloud.firestore {
       // Чат створює учень: id = <instrId>_<свій uid> (інакше можна було б «зайняти» чужий чат і читати його)
       allow create: if request.auth != null
                     && request.resource.data.studentId == request.auth.uid
+                    && safeId(request.resource.data.instrId)
                     && chatId == request.resource.data.instrId + '_' + request.auth.uid;
       allow update: if request.auth != null
+                    && request.resource.data.get('instrId', '') == resource.data.get('instrId', '')
                     && (resource.data.studentId == request.auth.uid
                         || resource.data.instrUserId == request.auth.uid
                         || emailIs(resource.data.instrEmail));

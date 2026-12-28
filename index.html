@@ -1817,7 +1817,7 @@ footer{background:var(--white);border-top:.5px solid var(--border);padding:52px 
     </div>
   </div>
   <div class="footer-bottom">
-    <div class="footer-copy">© 2025 FindDrive. Всі права захищено. <span class="footer-version" id="version-badge" title="Натисніть для оновлення сторінки">v24.06.425</span></div>
+    <div class="footer-copy">© 2025 FindDrive. Всі права захищено. <span class="footer-version" id="version-badge" title="Натисніть для оновлення сторінки">v24.06.426</span></div>
     <button class="problem-banner-btn" style="margin-right:60px" onclick="window._openProblemModal()">Виникли проблеми?</button>
   </div>
 </footer>
@@ -3750,7 +3750,7 @@ function showToast(title, text = '', type = 'info') {
   const el = document.createElement('div');
   el.className = `toast is-${type}`;
   el.innerHTML = `<div class="toast-icon"><i class="ti ${icons[type]||icons.info}"></i></div>
-    <div class="toast-body"><div class="toast-title">${title}</div>${text ? `<div class="toast-text">${text}</div>` : ''}</div>`;
+    <div class="toast-body"><div class="toast-title">${esc(title)}</div>${text ? `<div class="toast-text">${esc(text)}</div>` : ''}</div>`;
   wrap.appendChild(el);
   setTimeout(() => el.remove(), 5000);
 }
@@ -5190,7 +5190,7 @@ function _boardCardHtml(d, id) {
   const kindKey = isOffer ? 'offer' : 'request';
   const mine = auth.currentUser && auth.currentUser.uid === d.authorId;
   const tappable = isOffer && !!d.instrId;
-  const timeLabel = d.timeFrom && d.timeTo ? `${d.timeFrom}–${d.timeTo}` : (d.timeFrom || '');
+  const timeLabel = esc(d.timeFrom && d.timeTo ? `${d.timeFrom}–${d.timeTo}` : (d.timeFrom || ''));
   const dateLabel = d.date === _boardTodayISO() ? 'Сьогодні' : (d.date === _boardTomorrowISO() ? 'Завтра' : esc(d.date || ''));
   let actionHtml = '';
   if (mine) {
@@ -5315,7 +5315,7 @@ window._boardMapMarkers = {};
 // (overflow:hidden + border-radius:14px), той самий трюк, що й у фото-шапці _instrPopupHtml.
 function _boardPinPopupHtml(d) {
   const isOffer = d.kind === 'offer';
-  const timeLabel = d.timeFrom && d.timeTo ? `${d.timeFrom}–${d.timeTo}` : (d.timeFrom || '—');
+  const timeLabel = esc(d.timeFrom && d.timeTo ? `${d.timeFrom}–${d.timeTo}` : (d.timeFrom || '—'));
   const dateWord = d.date === _boardTodayISO() ? 'сьогодні' : (d.date === _boardTomorrowISO() ? 'завтра' : esc(d.date || ''));
   const color = isOffer ? '#1a7a4a' : '#993556';
   const tint  = isOffer ? '#f4f9f6' : '#fdf3f6';
@@ -7826,7 +7826,7 @@ function _instrPopupHtml(inst, id) {
   // тож будь-що за краєм контенту буде обрізано Leaflet'ом.
   if (window.innerWidth <= 600) {
     const av = inst.photo
-      ? `<img src="${inst.photo}" style="width:100%;height:100%;object-fit:cover">`
+      ? `<img src="${_esc(inst.photo)}" style="width:100%;height:100%;object-fit:cover">`
       : `<div style="width:100%;height:100%;background:#e8f4ee;color:#1a7a4a;display:flex;align-items:center;justify-content:center;font-size:16px;font-weight:700">${_esc(ini)}</div>`;
     return `<div style="font-family:Inter,sans-serif;width:224px;overflow:hidden;background:#fff;position:relative;padding:16px 14px 14px;text-align:center;box-sizing:border-box">
       <button onclick="_mainMap.closePopup()" aria-label="Закрити" style="position:absolute;top:8px;left:8px;width:20px;height:20px;border-radius:50%;background:#f0f5f0;border:none;display:flex;align-items:center;justify-content:center;cursor:pointer;padding:0;z-index:2"><i class="ti ti-x" style="font-size:10px;color:#5a7a6a"></i></button>
@@ -7842,14 +7842,14 @@ function _instrPopupHtml(inst, id) {
     <div style="position:absolute;top:12px;right:12px;background:#993556;color:#fff;padding:7px 13px;border-radius:8px;transform:rotate(6deg);font-size:13px;font-weight:800;white-space:nowrap;box-shadow:0 3px 8px rgba(153,53,86,.35);z-index:3">${inst.price ? inst.price+'₴/год' : '—'}</div>
     <div style="position:relative;height:150px">
       ${inst.carPhoto
-        ? `<img src="${inst.carPhoto}" style="width:100%;height:150px;object-fit:cover;display:block">`
+        ? `<img src="${_esc(inst.carPhoto)}" style="width:100%;height:150px;object-fit:cover;display:block">`
         : `<div style="width:100%;height:150px;background:linear-gradient(135deg,#ddeef8,#c8daea);display:flex;align-items:center;justify-content:center"><img src="car-placeholder.svg" alt="" style="width:48px;height:48px;opacity:.5"></div>`}
       ${inst.gearbox ? `<div style="position:absolute;bottom:8px;right:8px;background:rgba(13,42,26,.68);color:#fff;border-radius:10px;padding:2px 8px;font-size:10px;font-weight:500;backdrop-filter:blur(4px)">${_esc(window.gearboxLabel(inst.gearbox))}</div>` : ''}
     </div>
     <div style="text-align:center;padding:0 14px 14px;margin-top:-30px;position:relative">
       <div style="width:60px;height:60px;border-radius:50%;overflow:hidden;margin:0 auto;border:3px solid #fff;box-shadow:0 2px 8px rgba(0,0,0,.22)">
         ${inst.photo
-          ? `<img src="${inst.photo}" style="width:100%;height:100%;object-fit:cover">`
+          ? `<img src="${_esc(inst.photo)}" style="width:100%;height:100%;object-fit:cover">`
           : `<div style="width:100%;height:100%;background:#e8f4ee;color:#1a7a4a;display:flex;align-items:center;justify-content:center;font-size:17px;font-weight:700">${_esc(ini)}</div>`}
       </div>
       <div style="font-weight:700;font-size:14px;color:#0d2a1a;margin-top:8px;line-height:1.25;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${_esc(inst.name)}</div>
