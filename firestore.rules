@@ -178,6 +178,10 @@ service cloud.firestore {
                     && request.resource.data.rating >= 1 && request.resource.data.rating <= 5
                     && request.resource.data.get('text', '') is string && request.resource.data.get('text', '').size() <= 3000
                     && request.resource.data.bookingId is string
+                    // один відгук на запис (id відгуку = id запису), лише за підтверджений урок, що вже настав
+                    && reviewId == request.resource.data.bookingId
+                    && get(/databases/$(database)/documents/bookings/$(request.resource.data.bookingId)).data.status == 'confirmed'
+                    && reviewDayCame(get(/databases/$(database)/documents/bookings/$(request.resource.data.bookingId)).data.date)
                     && exists(/databases/$(database)/documents/bookings/$(request.resource.data.bookingId))
                     && get(/databases/$(database)/documents/bookings/$(request.resource.data.bookingId)).data.clientId == request.auth.uid
                     && get(/databases/$(database)/documents/bookings/$(request.resource.data.bookingId)).data.instructorId == request.resource.data.instrId;
@@ -206,6 +210,11 @@ service cloud.firestore {
     // Ідентифікатори, які сторінки вставляють в onclick='…' — лише безпечні символи (як автоid Firestore),
     // інакше id з лапкою виконав би чужий код у браузері інструктора/адміна (XSS)
     // Дата/час/тривалість запису — лише у звичному форматі (вони теж потрапляють у onclick і в розклад)
+    // день уроку (РРРР-ММ-ДД) уже настав
+    function reviewDayCame(s) {
+      return s is string && s.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
+          && timestamp.date(int(s[0:4]), int(s[5:7]), int(s[8:10])) <= request.time;
+    }
     function bkFields(d) {
       return d.get('date', '') is string && d.get('date', '').matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
           && d.get('time', '') is string && d.get('time', '').matches('^[0-9]{2}:[0-9]{2}$')

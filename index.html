@@ -1817,7 +1817,7 @@ footer{background:var(--white);border-top:.5px solid var(--border);padding:52px 
     </div>
   </div>
   <div class="footer-bottom">
-    <div class="footer-copy">© 2025 FindDrive. Всі права захищено. <span class="footer-version" id="version-badge" title="Натисніть для оновлення сторінки">v24.06.429</span></div>
+    <div class="footer-copy">© 2025 FindDrive. Всі права захищено. <span class="footer-version" id="version-badge" title="Натисніть для оновлення сторінки">v24.06.430</span></div>
     <button class="problem-banner-btn" style="margin-right:60px" onclick="window._openProblemModal()">Виникли проблеми?</button>
   </div>
 </footer>
@@ -4575,7 +4575,8 @@ window._submitReview = async function(bkId, instrId, clientName, clientPhoto) {
   if (btn) { btn.disabled = true; btn.innerHTML = '<i class="ti ti-loader"></i> …'; }
   try {
     const user = auth.currentUser;
-    await addDoc(collection(db, 'reviews'), {
+    // id відгуку = id запису: один відгук на заняття (firestore.rules)
+    await setDoc(doc(db, 'reviews', bkId), {
       instrId, clientId: user.uid,
       clientName: clientName || 'Учень',
       clientPhoto: clientPhoto || null,
