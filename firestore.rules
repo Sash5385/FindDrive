@@ -67,14 +67,17 @@ service cloud.firestore {
                || (request.auth != null && emailIs(resource.data.email));
       allow create: if request.resource.data.status == 'pending'
                     && safeId(docId)
+                    && noAdminFields()
                     && request.resource.data.get('id4Linked', false) != true;
       allow update: if isAdmin()
                  || (request.auth != null
                      && resource.data.userId == request.auth.uid
-                     && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['status', 'id4Linked', 'rating', 'reviews']))
+                     && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['status', 'id4Linked', 'rating', 'reviews', 'verified'])
+                     && instrSchoolOk())
                  || (request.auth != null
                      && emailIs(resource.data.email)
-                     && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['status', 'id4Linked', 'rating', 'reviews']))
+                     && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['status', 'id4Linked', 'rating', 'reviews', 'verified'])
+                     && instrSchoolOk())
                  || (request.auth != null
                      && resource.data.userId == null
                      && emailIs(resource.data.email)
@@ -106,14 +109,14 @@ service cloud.firestore {
                || resource.data.status == 'approved'
                || (request.auth != null && resource.data.userId == request.auth.uid)
                || (request.auth != null && emailIs(resource.data.email));
-      allow create: if request.resource.data.status == 'pending' && safeId(docId);
+      allow create: if request.resource.data.status == 'pending' && safeId(docId) && noAdminFields();
       allow update: if isAdmin()
                  || (request.auth != null
                      && resource.data.userId == request.auth.uid
-                     && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['status', 'rating', 'reviews']))
+                     && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['status', 'rating', 'reviews', 'verified']))
                  || (request.auth != null
                      && emailIs(resource.data.email)
-                     && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['status', 'rating', 'reviews']))
+                     && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['status', 'rating', 'reviews', 'verified']))
                  || (request.auth != null
                      && resource.data.userId == null
                      && emailIs(resource.data.email)
@@ -214,6 +217,22 @@ service cloud.firestore {
     function reviewDayCame(s) {
       return s is string && s.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
           && timestamp.date(int(s[0:4]), int(s[5:7]), int(s[8:10])) <= request.time;
+    }
+    // Поля, які ставить лише адмін/сервер: значок «Верифіковано», рейтинг, кількість відгуків
+    // (сайт шле rating: null, reviews: 0); userId — лише свій або порожній
+    function noAdminFields() {
+      let d = request.resource.data;
+      return d.get('verified', false) == false
+          && d.get('rating', null) == null
+          && d.get('reviews', 0) == 0
+          && !d.keys().hasAny(['calToken'])
+          && (d.get('userId', null) == null || (request.auth != null && d.userId == request.auth.uid));
+    }
+    // Інструктор сам змінює школу лише так: вийти (null) або прийняти запрошення саме цієї школи
+    function instrSchoolOk() {
+      return !request.resource.data.diff(resource.data).affectedKeys().hasAny(['schoolId'])
+          || request.resource.data.schoolId == null
+          || request.resource.data.schoolId == resource.data.get('schoolInvite', {}).get('schoolId', '-');
     }
     function bkFields(d) {
       return d.get('date', '') is string && d.get('date', '').matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
