@@ -1817,7 +1817,7 @@ footer{background:var(--white);border-top:.5px solid var(--border);padding:52px 
     </div>
   </div>
   <div class="footer-bottom">
-    <div class="footer-copy">© 2025 FindDrive. Всі права захищено. <span class="footer-version" id="version-badge" title="Натисніть для оновлення сторінки">v24.06.422</span></div>
+    <div class="footer-copy">© 2025 FindDrive. Всі права захищено. <span class="footer-version" id="version-badge" title="Натисніть для оновлення сторінки">v24.06.423</span></div>
     <button class="problem-banner-btn" style="margin-right:60px" onclick="window._openProblemModal()">Виникли проблеми?</button>
   </div>
 </footer>
@@ -2153,7 +2153,7 @@ footer{background:var(--white);border-top:.5px solid var(--border);padding:52px 
 import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js';
 import { getAuth, GoogleAuthProvider, signInWithPopup, signInWithRedirect, getRedirectResult,
          signOut, onAuthStateChanged, getAdditionalUserInfo,
-         createUserWithEmailAndPassword, signInWithEmailAndPassword, updateProfile }
+         createUserWithEmailAndPassword, signInWithEmailAndPassword, updateProfile, sendEmailVerification }
   from 'https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js';
 import { getFirestore, collection, addDoc, getDocs, query, where, serverTimestamp,
          setDoc, getDoc, doc, updateDoc, onSnapshot, deleteField, orderBy, limit, deleteDoc, increment }
@@ -2432,7 +2432,7 @@ async function handleAuthSubmit() {
       const name  = document.getElementById('auth-name')?.value.trim() || '';
       const phone = document.getElementById('auth-phone')?.value.trim() || '';
       _isNewClientReg = _authModalRole === 'client';
-      const cred  = await createUserWithEmailAndPassword(auth, email, pass);
+      const cred  = await createUserWithEmailAndPassword(auth, email, pass); window._sendVerify?.(cred.user);
       if (name) await updateProfile(cred.user, { displayName: name });
       await setDoc(doc(db, 'users', cred.user.uid), { name, phone, email, createdAt: serverTimestamp() });
     } else {
@@ -4232,7 +4232,38 @@ function listenClientBookings(uid) {
 }
 
 const SITE_ADMIN_EMAIL = 'sash5385@gmail.com';
+// Підтвердження пошти (вхід email+паролем): без нього анкета інструктора/школи за email не відкривається (firestore.rules: emailIs)
+window._sendVerify = async (u) => {
+  try { auth.languageCode = 'uk'; await sendEmailVerification(u || auth.currentUser); return true; }
+  catch (e) { window._logErr?.('send_verify', e); return false; }
+};
+function verifyBanner(user) {
+  document.getElementById('verify-toast')?.remove();
+  const needs = !!user && !!user.email && !user.emailVerified && (user.providerData || []).some(p => p.providerId === 'password');
+  if (!needs || localStorage.getItem('fd_verify_hide_' + user.uid)) return;
+  const wrap = document.getElementById('toast-wrap'); if (!wrap) return;
+  const el = document.createElement('div');
+  el.id = 'verify-toast'; el.className = 'toast is-info';
+  el.innerHTML = `<div class="toast-icon"><i class="ti ti-mail"></i></div>
+    <div class="toast-body"><div class="toast-title">Підтвердіть пошту</div>
+      <div class="toast-text">Лист надіслано на ${esc(user.email)}. Без підтвердження анкета інструктора за цим email не відкриється.</div>
+      <div style="display:flex;gap:8px;margin-top:8px;flex-wrap:wrap">
+        <button class="btn-bk-action" style="font-size:12px;padding:6px 10px" data-v="ok">Я підтвердив</button>
+        <button class="btn-bk-action" style="font-size:12px;padding:6px 10px" data-v="again">Надіслати ще раз</button>
+        <button class="btn-bk-action" style="font-size:12px;padding:6px 10px" data-v="hide" aria-label="Закрити">✕</button>
+      </div></div>`;
+  el.addEventListener('click', async (ev) => {
+    const v = ev.target.closest('[data-v]')?.dataset.v; if (!v) return;
+    if (v === 'hide') { localStorage.setItem('fd_verify_hide_' + user.uid, '1'); el.remove(); return; }
+    if (v === 'again') { if (await window._sendVerify(user)) showToast('Лист надіслано', 'Перевірте пошту і «Спам»', 'success'); else showToast('Не вдалось надіслати', 'Спробуйте за кілька хвилин', 'error'); return; }
+    await user.reload().catch(() => {});
+    if (auth.currentUser?.emailVerified) { await auth.currentUser.getIdToken(true).catch(() => {}); location.reload(); }
+    else showToast('Ще не підтверджено', 'Відкрийте посилання з листа, потім натисніть ще раз', 'info');
+  });
+  wrap.appendChild(el);
+}
 onAuthStateChanged(auth, async user => {
+  verifyBanner(user);
   const btnLogin = document.getElementById("btn-login");
   const navUser  = document.getElementById("nav-user");
   const isAdmin  = !!user && user.email === SITE_ADMIN_EMAIL;
@@ -4637,7 +4668,7 @@ document.getElementById("btn-submit-instr").addEventListener("click", async () =
   // Спроба реєстрації / входу (якщо не залогінений і введено пароль)
   if (!alreadyLoggedIn && email && pass.length >= 6) {
     try {
-      const cred = await createUserWithEmailAndPassword(auth, email, pass);
+      const cred = await createUserWithEmailAndPassword(auth, email, pass); window._sendVerify?.(cred.user);
       await updateProfile(cred.user, { displayName: name });
       uid = cred.user.uid;
     } catch(authErr) {
@@ -5657,7 +5688,7 @@ document.getElementById("btn-submit-school")?.addEventListener("click", async ()
 
   if (!alreadyLoggedIn && email && pass.length >= 6) {
     try {
-      const cred = await createUserWithEmailAndPassword(auth, email, pass);
+      const cred = await createUserWithEmailAndPassword(auth, email, pass); window._sendVerify?.(cred.user);
       await updateProfile(cred.user, { displayName: name });
       uid = cred.user.uid;
     } catch(authErr) {

@@ -285,7 +285,8 @@ const cancelBooking = onCall({ region: REGION }, async request => {
     throw new HttpsError('invalid-argument', 'Не вказано запис');
   }
   const uid = request.auth.uid;
-  const email = request.auth.token.email || null;
+  // Лише підтверджена пошта: email+пароль на чужу адресу не дає прав інструктора/адміна
+  const email = request.auth.token.email_verified === true ? (request.auth.token.email || null) : null;
 
   const ref = db().collection('bookings').doc(bookingId);
   const snap = await ref.get();
