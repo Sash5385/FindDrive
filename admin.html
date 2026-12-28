@@ -1454,7 +1454,7 @@ function listenBookings() {
             <div class="admin-card-avatar"><i class="ti ti-calendar-event"></i></div>
             <div class="admin-card-main">
               <div class="admin-card-name">${esc(b.clientName||b.clientEmail||'Учень')} → ${esc(b.instructorName||'Інструктор')}</div>
-              <div class="admin-card-sub">${esc(dateStr)} о ${esc(b.time||'')} · ${b.duration||60} хв</div>
+              <div class="admin-card-sub">${esc(dateStr)} о ${esc(b.time||'')} · ${Number(b.duration)||60} хв</div>
             </div>
             ${bkStatusBadge(b.status)}
             <i class="ti ti-chevron-down admin-card-arrow"></i>
@@ -1466,7 +1466,7 @@ function listenBookings() {
             <div class="admin-field"><div class="admin-field-label">Інструктор</div><div class="admin-field-val">${esc(b.instructorName||'—')}</div></div>
             <div class="admin-field"><div class="admin-field-label">Тел. інструктора</div><div class="admin-field-val">${esc(b.instructorPhone||'—')}</div></div>
             <div class="admin-field"><div class="admin-field-label">Дата/час</div><div class="admin-field-val">${esc(dateStr)} о ${esc(b.time||'—')}</div></div>
-            <div class="admin-field"><div class="admin-field-label">Тривалість</div><div class="admin-field-val">${b.duration||60} хв</div></div>
+            <div class="admin-field"><div class="admin-field-label">Тривалість</div><div class="admin-field-val">${Number(b.duration)||60} хв</div></div>
             <div class="admin-field"><div class="admin-field-label">Місце зустрічі</div><div class="admin-field-val">${esc(mpLbl||'—')}</div></div>
             <div class="admin-field"><div class="admin-field-label">Статус</div><div class="admin-field-val">${bkStatusBadge(b.status)}</div></div>
           </div>

@@ -137,6 +137,7 @@ service cloud.firestore {
       allow create: if request.auth != null
                     && request.resource.data.clientId == request.auth.uid
                     && safeId(bookingId) && safeId(request.resource.data.get('instructorId', ''))
+                    && bkFields(request.resource.data)
                     && request.resource.data.status == 'pending';
       allow update: if isAdmin();
       // Для інструктора, зв'язаного з ID4Drive, пряме скасування клієнтом заборонене —
@@ -148,7 +149,8 @@ service cloud.firestore {
                     && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'cancelledBy']);
       allow update: if isInstructor(resource.data.instructorId)
                     && !isLinkedInstr(resource.data.instructorId)
-                    && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'date', 'time', 'proposedDate', 'proposedTime']);
+                    && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'date', 'time', 'proposedDate', 'proposedTime'])
+                    && bkFields(request.resource.data);
       // Для зв'язаного з ID4Drive інструктора — лише статус; перенесення (date/time) тільки в ID4Drive
       allow update: if isInstructor(resource.data.instructorId)
                     && isLinkedInstr(resource.data.instructorId)
@@ -203,6 +205,14 @@ service cloud.firestore {
     // Створити може будь-хто (лише з обмеженим набором полів і розмірів), читає/керує адмін.
     // Ідентифікатори, які сторінки вставляють в onclick='…' — лише безпечні символи (як автоid Firestore),
     // інакше id з лапкою виконав би чужий код у браузері інструктора/адміна (XSS)
+    // Дата/час/тривалість запису — лише у звичному форматі (вони теж потрапляють у onclick і в розклад)
+    function bkFields(d) {
+      return d.get('date', '') is string && d.get('date', '').matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
+          && d.get('time', '') is string && d.get('time', '').matches('^[0-9]{2}:[0-9]{2}$')
+          && (d.get('duration', 60) is int || d.get('duration', 60) is float)
+          && (d.get('proposedDate', null) == null || d.proposedDate.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$'))
+          && (d.get('proposedTime', null) == null || d.proposedTime.matches('^[0-9]{2}:[0-9]{2}$'));
+    }
     function safeId(s) { return s is string && s.matches('^[A-Za-z0-9_-]{1,64}$'); }
     function optStr(v, n) { return v == null || (v is string && v.size() <= n); }
     match /errorLogs/{logId} {

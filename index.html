@@ -1817,7 +1817,7 @@ footer{background:var(--white);border-top:.5px solid var(--border);padding:52px 
     </div>
   </div>
   <div class="footer-bottom">
-    <div class="footer-copy">© 2025 FindDrive. Всі права захищено. <span class="footer-version" id="version-badge" title="Натисніть для оновлення сторінки">v24.06.426</span></div>
+    <div class="footer-copy">© 2025 FindDrive. Всі права захищено. <span class="footer-version" id="version-badge" title="Натисніть для оновлення сторінки">v24.06.427</span></div>
     <button class="problem-banner-btn" style="margin-right:60px" onclick="window._openProblemModal()">Виникли проблеми?</button>
   </div>
 </footer>
@@ -4131,7 +4131,7 @@ window._openAdminChat = function(role, refId, name) {
 // та сама колекція adminChats, що й у admin.html, лише зі свого боку.
 function _adminChatRowHtml(role, refId, name, adminChat) {
   const unread = adminChat?.unreadByUser || 0;
-  return `<div class="chat-list-item${unread?' has-unread':''}" onclick="window._openAdminChat('${role}','${_esc(refId)}','${_esc(name)}')">
+  return `<div class="chat-list-item${unread?' has-unread':''}" onclick="window._openAdminChat('${role}','${_jsa(refId)}','${_jsa(name)}')">
     <i class="ti ti-shield-lock" style="font-size:22px;color:var(--blue);flex-shrink:0"></i>
     <div style="flex:1;min-width:0"><div style="font-size:13px;font-weight:600;color:var(--text)">Адміністрація FindDrive</div><div style="font-size:12px;color:var(--text-muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${_esc(adminChat?.lastMessage || 'Напишіть нам, якщо є питання')}</div></div>
     ${unread?`<div class="chat-unread-dot">${unread>9?'9+':unread}</div>`:''}
@@ -4189,7 +4189,7 @@ function loadInstrChats(instr, container) {
     const peerRows = peerChats.map(c => {
       const unread = c.unreadByInstr||0;
       const sName = c.studentName||'Учень';
-      return `<div class="chat-list-item${unread?' has-unread':''}" onclick="window._openInstrChat('${_esc(c.id)}','${_esc(sName)}')">
+      return `<div class="chat-list-item${unread?' has-unread':''}" onclick="window._openInstrChat('${_jsa(c.id)}','${_jsa(sName)}')">
         <i class="ti ti-message-circle" style="font-size:22px;color:var(--green);flex-shrink:0"></i>
         <div style="flex:1;min-width:0"><div style="font-size:13px;font-weight:600;color:var(--text)">${_esc(sName)}</div><div style="font-size:12px;color:var(--text-muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${_esc(c.lastMessage||'—')}</div></div>
         ${unread?`<div class="chat-unread-dot">${unread>9?'9+':unread}</div>`:''}
@@ -6621,7 +6621,7 @@ window._bookSlot = async function(instrId, dateStr, time) {
     if (box) {
       const [y,m,day] = dateStr.split('-');
       const mpHtml = mp ? `<br><i class="ti ti-map-pin" style="font-size:11px;color:var(--green)"></i> ${esc(mp.label)}` : '';
-      const calArgs2 = `'${esc(dateStr)}','${esc(time)}',${dur},'${esc(d?.name||'Інструктор')}','${esc(mp?.label||'')}'`;
+      const calArgs2 = `'${_jsa(dateStr)}','${_jsa(time)}',${dur},'${_jsa(d?.name||'Інструктор')}','${_jsa(mp?.label||'')}'`;
       box.innerHTML = `<div class="booking-done">
         <div class="booking-done-icon"><i class="ti ti-circle-check"></i></div>
         <div class="booking-done-text">Запис надіслано!</div>
@@ -6821,14 +6821,14 @@ function renderClientCards(docs) {
              <div class="bk-review-stars">${[1,2,3,4,5].map(n=>`<span class="bk-review-star" id="rev-star-${b.id}-${n}" onclick="window._setReviewStar('${b.id}',${n})">★</span>`).join('')}</div>
              <textarea class="bk-review-textarea" id="rev-text-${b.id}" rows="3" placeholder="Ваші враження про заняття…"></textarea>
              <div class="btn-row">
-               <button id="rev-btn-${b.id}" class="btn-bk-action" style="font-size:12px;padding:8px" onclick="window._submitReview('${b.id}','${esc(b.instructorId||'')}','${esc(clientName)}','${esc(clientPhoto)}')"><i class="ti ti-send"></i> Надіслати</button>
+               <button id="rev-btn-${b.id}" class="btn-bk-action" style="font-size:12px;padding:8px" onclick="window._submitReview('${b.id}','${_jsa(b.instructorId||'')}','${_jsa(clientName)}','${_jsa(clientPhoto)}')"><i class="ti ti-send"></i> Надіслати</button>
                <button class="btn-bk-reject" style="font-size:12px;padding:8px" onclick="window._showReviewForm('${b.id}')">Закрити</button>
              </div>
            </div>`
       : '';
     const showInstrPhone = b.status === 'confirmed' && b.date >= today && b.instructorPhone;
     const showAddCal = b.status === 'confirmed' && b.date >= today && b.date && b.time;
-    const calArgs = showAddCal ? `'${esc(b.date)}','${esc(b.time||'')}',${b.duration||60},'${esc(b.instructorName||'Інструктор')}','${esc(b.meetingPoint?.label||'')}'` : '';
+    const calArgs = showAddCal ? `'${_jsa(b.date)}','${_jsa(b.time||'')}',${Number(b.duration)||60},'${_jsa(b.instructorName||'Інструктор')}','${_jsa(b.meetingPoint?.label||'')}'` : '';
     return `<div class="bk-card" id="bk-${b.id}">
       <div class="bk-card-head">
         <div class="bk-name">${esc(b.instructorName||'Інструктор')}</div>
@@ -7454,6 +7454,8 @@ if ('serviceWorker' in navigator) {
 window._instrProfiles = window._instrProfiles || {};
 
 function _esc(s){ return String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
+// Для рядків у onclick='…': HTML декодує &#39; назад у лапку, тому лапку й \ екрануємо ще й для JS
+function _jsa(s){ return _esc(String(s==null?'':s).replace(/\\/g,'\\\\').replace(/'/g,"\\'").replace(/[\r\n\u2028\u2029]/g,' ')); }
 
 window._profMiniMapGoTo = (lat, lng) => {
   const m = window._profMiniMap;
@@ -7525,7 +7527,7 @@ function openInstrProfile(id, mpIdx) {
     <div id="prof-reviews-list"><div class="prof-review-empty"><i class="ti ti-loader"></i></div></div>
     <div class="prof-divider"></div>
     <div id="prof-phone-wrap">
-      <button class="btn-show-phone" onclick="showPhone('${_esc(d.phone||'')}','${col}')">
+      <button class="btn-show-phone" onclick="showPhone('${_jsa(d.phone||'')}','${col}')">
         <i class="ti ti-phone"></i> Показати телефон
       </button>
     </div>`;
