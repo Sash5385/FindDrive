@@ -271,19 +271,23 @@ exports.sendLessonReminders = onSchedule(
 
     for (const doc of snap.docs) {
       const d = doc.data();
-      if (d.reminderSent || !d.date || !d.time) continue;
+      // reminderSent = "дата час" уроку, про який нагадали: після перенесення нагадування прийде знову
+      // (старі записи мають true — їх не чіпаємо)
+      if (!d.date || !d.time || d.reminderSent === true || d.reminderSent === `${d.date} ${d.time}`) continue;
       const lessonAt = bookingDateTimeUtc(d.date, d.time, offsetMin);
       if (lessonAt < windowStart || lessonAt > windowEnd) continue;
 
       const locHint = d.meetingPoint?.label ? ` — ${d.meetingPoint.label}` : '';
+      // вікно ~2 год може перейти через північ — тоді «завтра», а не «сьогодні»
+      const dayWord = d.date === new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Kyiv' }).format(now) ? 'Сьогодні' : 'Завтра';
       if (d.clientId) {
-        await sendPush(d.clientId, 'Нагадування про урок', `Сьогодні о ${d.time}${locHint}`, { type: 'booking' });
+        await sendPush(d.clientId, 'Нагадування про урок', `${dayWord} о ${d.time}${locHint}`, { type: 'booking' });
       }
       const instrUid = d.instructorUserId || await getInstrUserId(d.instructorId);
       if (instrUid) {
-        await sendPush(instrUid, 'Нагадування про урок', `${d.clientName || 'Учень'} — сьогодні о ${d.time}${locHint}`, { type: 'booking' });
+        await sendPush(instrUid, 'Нагадування про урок', `${d.clientName || 'Учень'} — ${dayWord.toLowerCase()} о ${d.time}${locHint}`, { type: 'booking' });
       }
-      await doc.ref.update({ reminderSent: true });
+      await doc.ref.update({ reminderSent: `${d.date} ${d.time}` });
     }
   }
 );
