@@ -95,6 +95,31 @@ exports.mirrorBookingSlot = onDocumentWritten(
   }
 );
 
+const toMin = (t) => { const m = /^(\d{2}):(\d{2})$/.exec(t || ''); return m ? +m[1] * 60 + +m[2] : null; };
+async function cancelIfSlotTaken(id, d) {
+  try {
+    const s = toMin(d.time);
+    if (!d.instructorId || !d.date || s == null) return false;
+    const e = s + (Number(d.duration) || 60);
+    const ms = (x) => x?.toMillis?.() ?? 0;
+    const snap = await admin.firestore().collection('bookings')
+      .where('instructorId', '==', d.instructorId).where('date', '==', d.date).get();
+    const earlier = snap.docs.some(doc => {
+      if (doc.id === id) return false;
+      const o = doc.data();
+      if (!['pending', 'confirmed'].includes(o.status)) return false;
+      const os = toMin(o.time); if (os == null) return false;
+      const oe = os + (Number(o.duration) || 60);
+      if (!(os < e && s < oe)) return false;
+      // хто раніше створений — той і лишається (однаковий час — за id, щоб не скасувати обидва)
+      return ms(o.createdAt) < ms(d.createdAt) || (ms(o.createdAt) === ms(d.createdAt) && doc.id < id);
+    });
+    if (!earlier) return false;
+    await admin.firestore().collection('bookings').doc(id).update({ status: 'cancelled', cancelledBy: 'system', cancelReason: 'slot_taken' });
+    return true;
+  } catch (e) { console.error('cancelIfSlotTaken:', id, e.message); return false; }
+}
+
 // Інструктор отримує push коли клієнт бронює
 exports.onBookingCreated = onDocumentCreated(
   { document: 'bookings/{id}', region: 'europe-west1', secrets: [id4Bridge.FD_ID4_SECRET] },
@@ -105,6 +130,9 @@ exports.onBookingCreated = onDocumentCreated(
     // якщо запис одразу скасовано (ліміт / слот зайнято) — інструктору push не потрібен
     const linked = await id4Bridge.handleBookingCreated(event.params.id, d);
     if (linked.cancelled) return;
+    // Решта інструкторів: якщо цей час уже зайняв інший активний запис (два учні одночасно або
+    // сторінка з застарілим розкладом) — пізніший запис скасовується, перший лишається
+    if (await cancelIfSlotTaken(event.params.id, d)) return;
     const uid = d.instructorUserId || await getInstrUserId(d.instructorId);
     if (!uid) return;
     await sendPush(
@@ -155,7 +183,7 @@ exports.onBookingUpdated = onDocumentUpdated(
       await sendPush(
         after.clientId,
         'Запис скасовано',
-        `${after.date} о ${after.time}`,
+        after.cancelReason === 'slot_taken' ? `${after.date} о ${after.time} — цей час уже зайняли, оберіть інший` : `${after.date} о ${after.time}`,
         { type: 'booking' }
       );
     }

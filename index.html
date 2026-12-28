@@ -1817,7 +1817,7 @@ footer{background:var(--white);border-top:.5px solid var(--border);padding:52px 
     </div>
   </div>
   <div class="footer-bottom">
-    <div class="footer-copy">© 2025 FindDrive. Всі права захищено. <span class="footer-version" id="version-badge" title="Натисніть для оновлення сторінки">v24.06.428</span></div>
+    <div class="footer-copy">© 2025 FindDrive. Всі права захищено. <span class="footer-version" id="version-badge" title="Натисніть для оновлення сторінки">v24.06.429</span></div>
     <button class="problem-banner-btn" style="margin-right:60px" onclick="window._openProblemModal()">Виникли проблеми?</button>
   </div>
 </footer>
@@ -4223,9 +4223,11 @@ function listenClientBookings(uid) {
       if (d.status === 'confirmed') {
         showToast('Запис підтверджено!', `${d.date} о ${d.time} з ${d.instructorName || 'інструктором'}`, 'success');
         showBrowserNotif('Запис підтверджено!', `${d.date} о ${d.time} з ${d.instructorName || 'інструктором'}`, { type: 'booking' });
-      } else if (d.status === 'cancelled') {
-        showToast('Запис скасовано', `${d.date} о ${d.time}`, 'error');
-        showBrowserNotif('Запис скасовано', `${d.date} о ${d.time}`, { type: 'booking' });
+      } else if (d.status === 'cancelled' && d.cancelledBy !== 'client') {
+        // сам скасував — сповіщення не потрібне; час зайняли — пояснюємо чому
+        const why = d.cancelReason === 'slot_taken' ? ' — цей час уже зайняли, оберіть інший' : '';
+        showToast('Запис скасовано', `${d.date} о ${d.time}${why}`, 'error');
+        showBrowserNotif('Запис скасовано', `${d.date} о ${d.time}${why}`, { type: 'booking' });
       }
     });
   }, () => {});
