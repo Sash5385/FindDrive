@@ -1817,7 +1817,7 @@ footer{background:var(--white);border-top:.5px solid var(--border);padding:52px 
     </div>
   </div>
   <div class="footer-bottom">
-    <div class="footer-copy">© 2025 FindDrive. Всі права захищено. <span class="footer-version" id="version-badge" title="Натисніть для оновлення сторінки">v24.06.421</span></div>
+    <div class="footer-copy">© 2025 FindDrive. Всі права захищено. <span class="footer-version" id="version-badge" title="Натисніть для оновлення сторінки">v24.06.422</span></div>
     <button class="problem-banner-btn" style="margin-right:60px" onclick="window._openProblemModal()">Виникли проблеми?</button>
   </div>
 </footer>
@@ -4550,11 +4550,11 @@ window._submitReview = async function(bkId, instrId, clientName, clientPhoto) {
       createdAt: serverTimestamp(),
     });
     await updateDoc(doc(db, 'bookings', bkId), { reviewed: true });
+    // Рейтинг у профілі інструктора перераховує сервер (functions: onReviewCreated) — тут лише показуємо одразу
     const revSnap = await getDocs(query(collection(db, 'reviews'), where('instrId', '==', instrId)));
     const ratings = revSnap.docs.map(d => d.data().rating || 0).filter(r => r > 0);
     if (ratings.length) {
       const avg = Math.round((ratings.reduce((s, r) => s + r, 0) / ratings.length) * 10) / 10;
-      await updateDoc(doc(db, 'instructors', instrId), { rating: avg, reviews: ratings.length });
       if (window._instrProfiles?.[instrId]) {
         window._instrProfiles[instrId].rating = avg;
         window._instrProfiles[instrId].reviews = ratings.length;

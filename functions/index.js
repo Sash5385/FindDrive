@@ -162,6 +162,27 @@ exports.onBookingUpdated = onDocumentUpdated(
   }
 );
 
+// Новий відгук → середня оцінка й кількість відгуків у профілі інструктора.
+// Раніше це писав браузер учня, і правила дозволяли будь-кому з акаунтом поставити будь-яку оцінку.
+async function recalcInstrRating(instrId) {
+  if (!instrId) return;
+  const fs = admin.firestore();
+  const ref = fs.collection('instructors').doc(String(instrId));
+  if (!(await ref.get()).exists) return;
+  const snap = await fs.collection('reviews').where('instrId', '==', instrId).get();
+  const ratings = snap.docs.map(d => Number(d.data().rating) || 0).filter(r => r >= 1 && r <= 5);
+  const avg = ratings.length ? Math.round((ratings.reduce((s, r) => s + r, 0) / ratings.length) * 10) / 10 : 0;
+  await ref.update({ rating: avg, reviews: ratings.length });
+}
+exports.onReviewWritten = onDocumentWritten(
+  { document: 'reviews/{id}', region: 'europe-west1' },
+  async event => {
+    const before = event.data.before?.data(), after = event.data.after?.data();
+    const ids = new Set([before?.instrId, after?.instrId].filter(Boolean));
+    for (const id of ids) await recalcInstrRating(id);
+  }
+);
+
 // Адмін отримує push коли подана нова анкета інструктора
 exports.onInstructorCreated = onDocumentCreated(
   { document: 'instructors/{id}', region: 'europe-west1' },

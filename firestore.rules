@@ -62,16 +62,15 @@ service cloud.firestore {
       allow update: if isAdmin()
                  || (request.auth != null
                      && resource.data.userId == request.auth.uid
-                     && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['status', 'id4Linked']))
+                     && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['status', 'id4Linked', 'rating', 'reviews']))
                  || (request.auth != null
                      && resource.data.email == request.auth.token.email
-                     && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['status', 'id4Linked']))
+                     && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['status', 'id4Linked', 'rating', 'reviews']))
                  || (request.auth != null
                      && resource.data.userId == null
                      && resource.data.email == request.auth.token.email
                      && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['userId']))
-                 || (request.auth != null
-                     && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['rating', 'reviews']))
+                 // rating/reviews — лише сервер (functions: onReviewCreated): раніше будь-хто з акаунтом міг поставити будь-яку оцінку
                  // Школа надсилає запрошення інструктору — може змінити лише поле schoolInvite,
                  // і лише якщо сама володіє школою, на яку запрошує.
                  || (request.auth != null
@@ -98,16 +97,14 @@ service cloud.firestore {
       allow update: if isAdmin()
                  || (request.auth != null
                      && resource.data.userId == request.auth.uid
-                     && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['status']))
+                     && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['status', 'rating', 'reviews']))
                  || (request.auth != null
                      && resource.data.email == request.auth.token.email
-                     && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['status']))
+                     && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['status', 'rating', 'reviews']))
                  || (request.auth != null
                      && resource.data.userId == null
                      && resource.data.email == request.auth.token.email
-                     && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['userId']))
-                 || (request.auth != null
-                     && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['rating', 'reviews']));
+                     && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['userId']));
       allow delete: if isAdmin();
     }
 
@@ -158,8 +155,16 @@ service cloud.firestore {
 
     match /reviews/{reviewId} {
       allow read: if true;
+      // Відгук — лише учень про свій запис до цього інструктора; оцінка 1–5. Рейтинг рахує сервер (onReviewCreated)
       allow create: if request.auth != null
-                    && request.resource.data.clientId == request.auth.uid;
+                    && request.resource.data.clientId == request.auth.uid
+                    && request.resource.data.rating is int
+                    && request.resource.data.rating >= 1 && request.resource.data.rating <= 5
+                    && request.resource.data.get('text', '') is string && request.resource.data.get('text', '').size() <= 3000
+                    && request.resource.data.bookingId is string
+                    && exists(/databases/$(database)/documents/bookings/$(request.resource.data.bookingId))
+                    && get(/databases/$(database)/documents/bookings/$(request.resource.data.bookingId)).data.clientId == request.auth.uid
+                    && get(/databases/$(database)/documents/bookings/$(request.resource.data.bookingId)).data.instructorId == request.resource.data.instrId;
       allow update, delete: if isAdmin();
     }
 
@@ -212,16 +217,28 @@ service cloud.firestore {
                   && (resource.data.studentId == request.auth.uid
                       || resource.data.instrUserId == request.auth.uid
                       || resource.data.instrEmail == request.auth.token.email);
-      allow create: if request.auth != null;
+      // Чат створює учень: id = <instrId>_<свій uid> (інакше можна було б «зайняти» чужий чат і читати його)
+      allow create: if request.auth != null
+                    && request.resource.data.studentId == request.auth.uid
+                    && chatId == request.resource.data.instrId + '_' + request.auth.uid;
       allow update: if request.auth != null
                     && (resource.data.studentId == request.auth.uid
                         || resource.data.instrUserId == request.auth.uid
                         || resource.data.instrEmail == request.auth.token.email);
     }
 
+    // Повідомлення — лише учасникам цього чату (раніше читати й писати міг будь-хто з акаунтом,
+    // а id чату = <instrId>_<uid учня>, і uid учнів видно у відкритих відгуках)
+    function chatMember(chatId) {
+      let c = get(/databases/$(database)/documents/chats/$(chatId)).data;
+      return request.auth != null
+          && (c.studentId == request.auth.uid
+              || c.instrUserId == request.auth.uid
+              || (c.get('instrEmail', '') != '' && c.get('instrEmail', '') == request.auth.token.get('email', ''))
+              || isInstructor(c.get('instrId', '')));
+    }
     match /chats/{chatId}/messages/{msgId} {
-      allow read: if request.auth != null;
-      allow create: if request.auth != null;
+      allow read, create: if isAdmin() || chatMember(chatId);
     }
 
     // Переписка адміна з конкретним учнем/інструктором/школою — окрема від chats,
