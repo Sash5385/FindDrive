@@ -360,8 +360,18 @@ service cloud.firestore {
               || (c.get('instrEmail', '') != '' && emailIs(c.get('instrEmail', '')))
               || isInstructor(c.get('instrId', '')));
     }
+    // Повідомлення — лише від свого імені: uid — свій, from — своя роль у чаті (інакше учень міг написати «від інструктора»)
+    function msgOk(chatId) {
+      let d = request.resource.data;
+      let c = get(/databases/$(database)/documents/chats/$(chatId)).data;
+      return d.get('uid', '') == request.auth.uid
+          && d.get('text', null) is string && d.text.size() <= 4000
+          && ((d.get('from', '') == 'student' && c.studentId == request.auth.uid)
+              || (d.get('from', '') == 'instructor' && c.studentId != request.auth.uid));
+    }
     match /chats/{chatId}/messages/{msgId} {
-      allow read, create: if isAdmin() || chatMember(chatId);
+      allow read: if isAdmin() || chatMember(chatId);
+      allow create: if isAdmin() || (chatMember(chatId) && msgOk(chatId));
     }
 
     // Переписка адміна з конкретним учнем/інструктором/школою — окрема від chats,
@@ -374,7 +384,13 @@ service cloud.firestore {
       allow update: if isAdmin() || adminChatOwn(resource.data);
     }
     match /adminChats/{chatId}/messages/{msgId} {
-      allow read, create: if isAdmin() || adminChatOwn(get(/databases/$(database)/documents/adminChats/$(chatId)).data);
+      allow read: if isAdmin() || adminChatOwn(get(/databases/$(database)/documents/adminChats/$(chatId)).data);
+      // людина пише лише від себе (from 'user'), «Адміністрація» — лише адмін
+      allow create: if isAdmin()
+                    || (adminChatOwn(get(/databases/$(database)/documents/adminChats/$(chatId)).data)
+                        && request.resource.data.get('from', '') == 'user'
+                        && request.resource.data.get('uid', '') == request.auth.uid
+                        && request.resource.data.get('text', null) is string && request.resource.data.text.size() <= 4000);
     }
   }
 }
