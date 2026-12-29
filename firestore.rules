@@ -335,7 +335,8 @@ service cloud.firestore {
                         || chatIdentOk(request.resource.data))
                     && (resource.data.studentId == request.auth.uid
                         || resource.data.instrUserId == request.auth.uid
-                        || emailIs(resource.data.instrEmail));
+                        || emailIs(resource.data.get('instrEmail', ''))
+                        || isInstructor(resource.data.get('instrId', '')));
     }
 
     // Повідомлення — лише учасникам цього чату (раніше читати й писати міг будь-хто з акаунтом,
