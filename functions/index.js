@@ -218,12 +218,14 @@ exports.onReviewWritten = onDocumentWritten(
 // а в анкеті лишаємо лише хеш (emailHash) для пошуку інструктора школою за email.
 const crypto = require('crypto');
 const emailHash = (e) => crypto.createHash('sha256').update(String(e).trim().toLowerCase()).digest('hex');
-async function moveInstrEmail(id, d) {
+// col — 'instructors' або 'schools' (закрита пара — instructorPrivate / schoolPrivate)
+async function moveInstrEmail(id, d, col = 'instructors') {
   if (!d || typeof d.email !== 'string') return false;
   const email = d.email.trim().toLowerCase();
   const fs = admin.firestore();
-  if (email) await fs.collection('instructorPrivate').doc(id).set({ email }, { merge: true });
-  await fs.collection('instructors').doc(id).update({
+  const priv = col === 'schools' ? 'schoolPrivate' : 'instructorPrivate';
+  if (email) await fs.collection(priv).doc(id).set({ email }, { merge: true });
+  await fs.collection(col).doc(id).update({
     email: admin.firestore.FieldValue.delete(),
     emailHash: email ? emailHash(email) : admin.firestore.FieldValue.delete(),
   });
@@ -237,11 +239,22 @@ exports.onInstructorEmail = onDocumentWritten(
     await moveInstrEmail(event.params.id, after);
   }
 );
+// Те саме для автошкіл: email — у schoolPrivate/{id}
+exports.onSchoolEmail = onDocumentWritten(
+  { document: 'schools/{id}', region: 'europe-west1' },
+  async event => {
+    const after = event.data.after?.exists ? event.data.after.data() : null;
+    if (!after) { await admin.firestore().collection('schoolPrivate').doc(event.params.id).delete().catch(() => {}); return; }
+    await moveInstrEmail(event.params.id, after, 'schools');
+  }
+);
 // Разове/повторне прибирання (якщо тригер пропустив): раз на 30 хв разом з cleanupBoardPosts
 async function sweepInstrEmails() {
   const snap = await admin.firestore().collection('instructors').where('email', '>=', '').get();
   let n = 0;
   for (const d of snap.docs) if (await moveInstrEmail(d.id, d.data())) n++;
+  const ss = await admin.firestore().collection('schools').where('email', '>=', '').get();
+  for (const d of ss.docs) if (await moveInstrEmail(d.id, d.data(), 'schools')) n++;
   if (n) console.log('sweepInstrEmails: перенесено email з анкет:', n);
   // старі чати: email інструктора — з instructorPrivate (нижній регістр), uid — з анкети
   const chats = await admin.firestore().collection('chats').get();

@@ -46,12 +46,18 @@ service cloud.firestore {
       return get(/databases/$(database)/documents/schools/$(schoolId)).data;
     }
 
+    // Email автошколи — у закритому schoolPrivate/{id} (переносить функція onSchoolEmail)
+    function schoolPrivEmailIs(schoolId) {
+      return exists(/databases/$(database)/documents/schoolPrivate/$(schoolId))
+          && emailIs(get(/databases/$(database)/documents/schoolPrivate/$(schoolId)).data.get('email', ''));
+    }
     function isSchoolOwner(schoolId) {
       return request.auth != null
           && schoolId != null
           && schoolId != ''
-          && (schoolDoc(schoolId).userId == request.auth.uid
-              || emailIs(schoolDoc(schoolId).email));
+          && (schoolDoc(schoolId).get('userId', null) == request.auth.uid
+              || emailIs(schoolDoc(schoolId).get('email', ''))
+              || schoolPrivEmailIs(schoolId));
     }
 
     // adminChats/{role}_{refId}: refId — uid учня, id інструктора або id школи.
@@ -119,26 +125,34 @@ service cloud.firestore {
     match /schools/{docId} {
       allow get: if isAdmin()
               || resource.data.status == 'approved'
+              || isSchoolOwner(docId)
               || (request.auth != null && resource.data.userId == request.auth.uid)
-              || (request.auth != null && emailIs(resource.data.email));
+              || (request.auth != null && (emailIs(resource.data.get('email', '')) || schoolPrivEmailIs(docId)));
       allow list: if isAdmin()
                || resource.data.status == 'approved'
                || (request.auth != null && resource.data.userId == request.auth.uid)
-               || (request.auth != null && emailIs(resource.data.email));
+               || (request.auth != null && (emailIs(resource.data.get('email', '')) || schoolPrivEmailIs(docId)));
       allow create: if request.resource.data.status == 'pending' && safeId(docId) && noAdminFields() && numOk(request.resource.data);
       allow update: if numOk(request.resource.data)
                  && (isAdmin()
                  || (request.auth != null
                      && resource.data.userId == request.auth.uid
-                     && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['status', 'rating', 'reviews', 'verified']))
+                     && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['status', 'rating', 'reviews', 'verified', 'email', 'emailHash']))
                  || (request.auth != null
-                     && emailIs(resource.data.email)
-                     && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['status', 'rating', 'reviews', 'verified']))
+                     && (emailIs(resource.data.get('email', '')) || schoolPrivEmailIs(docId))
+                     && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['status', 'rating', 'reviews', 'verified', 'email', 'emailHash']))
                  || (request.auth != null
-                     && resource.data.userId == null
-                     && emailIs(resource.data.email)
+                     && resource.data.get('userId', null) == null
+                     && request.resource.data.userId == request.auth.uid
+                     && (emailIs(resource.data.get('email', '')) || schoolPrivEmailIs(docId))
                      && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['userId'])));
       allow delete: if isAdmin();
+    }
+    // Закриті дані автошколи (email) — бачать власник і адмін; змінює лише адмін/сервер
+    match /schoolPrivate/{schoolId} {
+      allow get: if isAdmin() || isSchoolOwner(schoolId);
+      allow list: if isAdmin() || emailIs(resource.data.get('email', ''));
+      allow write: if isAdmin();
     }
 
     match /users/{userId} {

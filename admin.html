@@ -1052,7 +1052,18 @@ function _renderSchoolList() {
   ].join('') || '<div class="empty">Даних немає</div>');
 }
 window._adminRerender.school = _renderSchoolList;
+// email автошкіл — у закритому schoolPrivate (сервер переносить його з анкети)
+let _schoolRaw = null, _schoolPriv = {};
+function _mergeSchoolPrivate() {
+  if (!_schoolRaw) return;
+  _schoolCache = _schoolRaw.map(d => ({ ...d, email: d.email || _schoolPriv[d.id]?.email || '' }));
+  _renderSchoolList();
+}
 function listenSchools() {
+  onSnapshot(collection(db, 'schoolPrivate'), snap => {
+    _schoolPriv = Object.fromEntries(snap.docs.map(d => [d.id, d.data()]));
+    _mergeSchoolPrivate();
+  }, err => console.error('schoolPrivate:', err));
   onSnapshot(
     query(collection(db, 'schools'), orderBy('createdAt', 'desc')),
     snap => {
@@ -1065,8 +1076,8 @@ function listenSchools() {
         });
       }
       _schoolFirstSnap = false;
-      _schoolCache = snap.docs.map(d => ({ id: d.id, ...d.data() }));
-      _renderSchoolList();
+      _schoolRaw = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+      _mergeSchoolPrivate();
     },
     err => { document.getElementById('schools-list').innerHTML = '<div class="empty">Помилка завантаження</div>'; console.error(err); }
   );

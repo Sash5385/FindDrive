@@ -1817,7 +1817,7 @@ footer{background:var(--white);border-top:.5px solid var(--border);padding:52px 
     </div>
   </div>
   <div class="footer-bottom">
-    <div class="footer-copy">© 2025 FindDrive. Всі права захищено. <span class="footer-version" id="version-badge" title="Натисніть для оновлення сторінки">v24.06.434</span></div>
+    <div class="footer-copy">© 2025 FindDrive. Всі права захищено. <span class="footer-version" id="version-badge" title="Натисніть для оновлення сторінки">v24.06.435</span></div>
     <button class="problem-banner-btn" style="margin-right:60px" onclick="window._openProblemModal()">Виникли проблеми?</button>
   </div>
 </footer>
@@ -5800,6 +5800,11 @@ async function getMySchool(user) {
     if (!s1.empty) return _cacheAndReturn(s1.docs[0]);
   } catch(e) { console.warn('getMySchool userId query failed:', e?.code||e); }
   if (!user.email) return null;
+  // за email — він у закритому schoolPrivate (нижній регістр)
+  try {
+    const p = await getDocs(query(collection(db,'schoolPrivate'),where('email','==',user.email.toLowerCase()), limit(1)));
+    if (!p.empty) { const d = await getDoc(doc(db, 'schools', p.docs[0].id)); if (d.exists()) return _cacheAndReturn(d); }
+  } catch(e) { console.warn('getMySchool private email query failed:', e?.code||e); }
   try {
     const s2 = await getDocs(query(collection(db,'schools'),where('email','==',user.email)));
     if (!s2.empty) return _cacheAndReturn(s2.docs[0]);
