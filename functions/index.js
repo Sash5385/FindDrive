@@ -133,7 +133,8 @@ exports.onBookingCreated = onDocumentCreated(
     // Решта інструкторів: якщо цей час уже зайняв інший активний запис (два учні одночасно або
     // сторінка з застарілим розкладом) — пізніший запис скасовується, перший лишається
     if (await cancelIfSlotTaken(event.params.id, d)) return;
-    const uid = d.instructorUserId || await getInstrUserId(d.instructorId);
+    // uid інструктора — з його анкети, не з запису (поле запису пише браузер учня)
+    const uid = await getInstrUserId(d.instructorId);
     if (!uid) return;
     await sendPush(
       uid,
@@ -161,7 +162,7 @@ exports.onBookingUpdated = onDocumentUpdated(
     const fwd = id4Bridge.handleBookingUpdated(event.params.id, before, after); // не кидає винятків
     if (after.status === 'cancelled' && after.cancelledBy === 'client') {
       // Клієнт скасував — сповістити інструктора
-      const instrUid = after.instructorUserId || await getInstrUserId(after.instructorId);
+      const instrUid = await getInstrUserId(after.instructorId);
       if (instrUid) {
         await sendPush(
           instrUid,
@@ -311,7 +312,7 @@ exports.sendLessonReminders = onSchedule(
       if (d.clientId) {
         await sendPush(d.clientId, 'Нагадування про урок', `${dayWord} о ${d.time}${locHint}`, { type: 'booking' });
       }
-      const instrUid = d.instructorUserId || await getInstrUserId(d.instructorId);
+      const instrUid = await getInstrUserId(d.instructorId);
       if (instrUid) {
         await sendPush(instrUid, 'Нагадування про урок', `${d.clientName || 'Учень'} — ${dayWord.toLowerCase()} о ${d.time}${locHint}`, { type: 'booking' });
       }
@@ -371,7 +372,7 @@ exports.onChatMessage = onDocumentCreated(
     const text = msg.text || 'Нове повідомлення';
 
     if (senderUid === chat.studentId) {
-      const instrUid = chat.instrUserId || await getInstrUserId(chatId.split('_')[0]);
+      const instrUid = await getInstrUserId(chatId.split('_')[0]);
       await sendPush(
         instrUid,
         `Повідомлення від ${chat.studentName || 'учня'}`,

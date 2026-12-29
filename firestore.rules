@@ -277,13 +277,22 @@ service cloud.firestore {
                   && (resource.data.studentId == request.auth.uid
                       || resource.data.instrUserId == request.auth.uid
                       || emailIs(resource.data.instrEmail));
-      // Чат створює учень: id = <instrId>_<свій uid> (інакше можна було б «зайняти» чужий чат і читати його)
+      // Чат створює учень: id = <instrId>_<свій uid> (інакше можна було б «зайняти» чужий чат і читати його),
+      // або інструктор — учню, який шукає інструктора на дошці (id = <свій instrId>_<uid учня>).
+      // uid і email інструктора в чаті — лише справжні, з його анкети (інакше пуші й доступ ішли б комусь іншому)
       allow create: if request.auth != null
-                    && request.resource.data.studentId == request.auth.uid
                     && safeId(request.resource.data.instrId)
-                    && chatId == request.resource.data.instrId + '_' + request.auth.uid;
+                    && chatIdentOk(request.resource.data)
+                    && ((request.resource.data.studentId == request.auth.uid
+                         && chatId == request.resource.data.instrId + '_' + request.auth.uid)
+                        || (isInstructor(request.resource.data.instrId)
+                            && safeId(request.resource.data.studentId)
+                            && chatId == request.resource.data.instrId + '_' + request.resource.data.studentId));
       allow update: if request.auth != null
                     && request.resource.data.get('instrId', '') == resource.data.get('instrId', '')
+                    && request.resource.data.get('studentId', '') == resource.data.get('studentId', '')
+                    && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['instrUserId', 'instrEmail'])
+                        || chatIdentOk(request.resource.data))
                     && (resource.data.studentId == request.auth.uid
                         || resource.data.instrUserId == request.auth.uid
                         || emailIs(resource.data.instrEmail));
@@ -291,6 +300,14 @@ service cloud.firestore {
 
     // Повідомлення — лише учасникам цього чату (раніше читати й писати міг будь-хто з акаунтом,
     // а id чату = <instrId>_<uid учня>, і uid учнів видно у відкритих відгуках)
+    function chatIdentOk(d) {
+      let i = instrDoc(d.instrId);
+      // сайт шле null / '' там, де в анкеті поля немає
+      return (d.get('instrUserId', null) == i.get('userId', null)
+              || (d.get('instrUserId', null) == null && i.get('userId', null) in [null, '']))
+          && (d.get('instrEmail', '') == i.get('email', '')
+              || (d.get('instrEmail', '') == '' && i.get('email', null) == null));
+    }
     function chatMember(chatId) {
       let c = get(/databases/$(database)/documents/chats/$(chatId)).data;
       return request.auth != null

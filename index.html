@@ -1817,7 +1817,7 @@ footer{background:var(--white);border-top:.5px solid var(--border);padding:52px 
     </div>
   </div>
   <div class="footer-bottom">
-    <div class="footer-copy">© 2025 FindDrive. Всі права захищено. <span class="footer-version" id="version-badge" title="Натисніть для оновлення сторінки">v24.06.431</span></div>
+    <div class="footer-copy">© 2025 FindDrive. Всі права захищено. <span class="footer-version" id="version-badge" title="Натисніть для оновлення сторінки">v24.06.432</span></div>
     <button class="problem-banner-btn" style="margin-right:60px" onclick="window._openProblemModal()">Виникли проблеми?</button>
   </div>
 </footer>
@@ -4010,7 +4010,13 @@ window.openChat = async function(instrId) {
     showToast('Потрібен вхід', 'Увійдіть щоб написати інструктору', 'info');
     closeAll(); setTimeout(() => document.getElementById('btn-login')?.click(), 200); return;
   }
-  const instr = (window._instrProfiles || {})[instrId] || {};
+  let instr = (window._instrProfiles || {})[instrId] || {};
+  // Відкрили з пушу / посилання, а анкета ще не завантажена — беремо її: uid і email інструктора
+  // в чаті мають збігатися з анкетою (firestore.rules: chatIdentOk), інакше чат не створиться
+  if (!instr.name) {
+    try { const s = await getDoc(doc(db, 'instructors', instrId)); if (s.exists()) instr = s.data(); }
+    catch (e) { console.warn('openChat getDoc:', e.code || e.message); }
+  }
   const chatId = `${instrId}_${user.uid}`;
   window._currentChatId   = chatId;
   window._currentChatRole = 'student';
