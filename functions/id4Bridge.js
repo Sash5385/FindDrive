@@ -297,7 +297,10 @@ const cancelBooking = onCall({ region: REGION }, async request => {
   const instr = instrSnap && instrSnap.exists ? instrSnap.data() : null;
 
   const isAdminUser = email === ADMIN_EMAIL;
-  const isInstr = !!instr && (instr.userId === uid || (!!email && instr.email === email));
+  // email інструктора — у закритому instructorPrivate (у старих анкетах ще може бути в самій анкеті)
+  const priv = instr && email ? await db().collection('instructorPrivate').doc(b.instructorId).get() : null;
+  const privEmail = (priv && priv.exists && priv.data().email) || (instr && instr.email) || '';
+  const isInstr = !!instr && (instr.userId === uid || (!!email && privEmail.toLowerCase() === email.toLowerCase()));
   const isClient = b.clientId === uid;
   if (!isAdminUser && !isInstr && !isClient) throw new HttpsError('permission-denied', 'Немає доступу до цього запису');
 

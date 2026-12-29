@@ -12,7 +12,13 @@ service cloud.firestore {
     function emailIs(e) {
       return request.auth != null
           && request.auth.token.get('email_verified', false) == true
-          && e == request.auth.token.get('email', '-');
+          && e is string && e != ''
+          && e.lower() == string(request.auth.token.get('email', '-')).lower();
+    }
+    // Email інструктора — у закритому instructorPrivate/{id} (функція onInstructorEmail переносить його з анкети)
+    function privEmailIs(instrId) {
+      return exists(/databases/$(database)/documents/instructorPrivate/$(instrId))
+          && emailIs(get(/databases/$(database)/documents/instructorPrivate/$(instrId)).data.get('email', ''));
     }
 
     function instrDoc(instrId) {
@@ -23,8 +29,9 @@ service cloud.firestore {
       return request.auth != null
           && instrId != null
           && instrId != ''
-          && (instrDoc(instrId).userId == request.auth.uid
-              || emailIs(instrDoc(instrId).email));
+          && (instrDoc(instrId).get('userId', null) == request.auth.uid
+              || emailIs(instrDoc(instrId).get('email', ''))
+              || privEmailIs(instrId));
     }
 
     // Інструктор, зв'язаний з ID4Drive (id4Linked ставить лише адмін)
@@ -59,12 +66,13 @@ service cloud.firestore {
     match /instructors/{docId} {
       allow get: if isAdmin()
               || resource.data.status == 'approved'
+              || isInstructor(docId)
               || (request.auth != null && resource.data.userId == request.auth.uid)
-              || (request.auth != null && emailIs(resource.data.email));
+              || (request.auth != null && emailIs(resource.data.get('email', '')));
       allow list: if isAdmin()
                || resource.data.status == 'approved'
                || (request.auth != null && resource.data.userId == request.auth.uid)
-               || (request.auth != null && emailIs(resource.data.email));
+               || (request.auth != null && emailIs(resource.data.get('email', '')));
       allow create: if request.resource.data.status == 'pending'
                     && safeId(docId)
                     && noAdminFields() && numOk(request.resource.data)
@@ -73,15 +81,16 @@ service cloud.firestore {
                  && (isAdmin()
                  || (request.auth != null
                      && resource.data.userId == request.auth.uid
-                     && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['status', 'id4Linked', 'rating', 'reviews', 'verified'])
+                     && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['status', 'id4Linked', 'rating', 'reviews', 'verified', 'email', 'emailHash'])
                      && instrSchoolOk())
                  || (request.auth != null
-                     && emailIs(resource.data.email)
-                     && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['status', 'id4Linked', 'rating', 'reviews', 'verified'])
+                     && (emailIs(resource.data.get('email', '')) || privEmailIs(docId))
+                     && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['status', 'id4Linked', 'rating', 'reviews', 'verified', 'email', 'emailHash'])
                      && instrSchoolOk())
                  || (request.auth != null
-                     && resource.data.userId == null
-                     && emailIs(resource.data.email)
+                     && resource.data.get('userId', null) == null
+                     && (emailIs(resource.data.get('email', '')) || privEmailIs(docId))
+                     && request.resource.data.userId == request.auth.uid
                      && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['userId']))
                  // rating/reviews — лише сервер (functions: onReviewCreated): раніше будь-хто з акаунтом міг поставити будь-яку оцінку
                  // Школа надсилає запрошення інструктору — може змінити лише поле schoolInvite,
@@ -98,8 +107,14 @@ service cloud.firestore {
     }
 
     // Закриті дані інструктора (токен календарного фіда) — лише сам інструктор і адмін
+    // і email інструктора (переносить функція onInstructorEmail). Інструктор сам змінює лише calToken;
+    // list за email — щоб інструктор без привʼязаного акаунта знайшов свою анкету
     match /instructorPrivate/{instrId} {
-      allow get, write: if isAdmin() || isInstructor(instrId);
+      allow get: if isAdmin() || isInstructor(instrId);
+      allow list: if isAdmin() || emailIs(resource.data.get('email', ''));
+      allow write: if isAdmin();
+      allow create: if isInstructor(instrId) && request.resource.data.keys().hasOnly(['calToken']);
+      allow update: if isInstructor(instrId) && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['calToken']);
     }
     match /schools/{docId} {
       allow get: if isAdmin()
@@ -227,7 +242,7 @@ service cloud.firestore {
       return d.get('verified', false) == false
           && d.get('rating', null) == null
           && d.get('reviews', 0) == 0
-          && !d.keys().hasAny(['calToken'])
+          && !d.keys().hasAny(['calToken', 'emailHash'])
           && (d.get('userId', null) == null || (request.auth != null && d.userId == request.auth.uid));
     }
     // Інструктор сам змінює школу лише так: вийти (null) або прийняти запрошення саме цієї школи
@@ -282,7 +297,8 @@ service cloud.firestore {
       allow get: if request.auth != null
                  && (resource.data.studentId == request.auth.uid
                      || resource.data.instrUserId == request.auth.uid
-                     || emailIs(resource.data.instrEmail));
+                     || emailIs(resource.data.get('instrEmail', ''))
+                     || isInstructor(resource.data.get('instrId', '')));
       allow list: if request.auth != null
                   && (resource.data.studentId == request.auth.uid
                       || resource.data.instrUserId == request.auth.uid
@@ -315,8 +331,11 @@ service cloud.firestore {
       // сайт шле null / '' там, де в анкеті поля немає
       return (d.get('instrUserId', null) == i.get('userId', null)
               || (d.get('instrUserId', null) == null && i.get('userId', null) in [null, '']))
-          && (d.get('instrEmail', '') == i.get('email', '')
-              || (d.get('instrEmail', '') == '' && i.get('email', null) == null));
+          // email інструктора сайт учня вже не знає — порожній; справжній дописує сервер (onChatIdent)
+          && (d.get('instrEmail', '') == ''
+              || d.get('instrEmail', '') == i.get('email', '')
+              || (exists(/databases/$(database)/documents/instructorPrivate/$(d.instrId))
+                  && d.get('instrEmail', '') == get(/databases/$(database)/documents/instructorPrivate/$(d.instrId)).data.get('email', '')));
     }
     function chatMember(chatId) {
       let c = get(/databases/$(database)/documents/chats/$(chatId)).data;

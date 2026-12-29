@@ -213,6 +213,60 @@ exports.onReviewWritten = onDocumentWritten(
   }
 );
 
+// Email інструктора — не в публічній анкеті (її читає будь-хто), а в закритому instructorPrivate/{id}.
+// Сайт/адмінка пишуть email в анкету (подача без входу, редагування адміном) — тут переносимо його,
+// а в анкеті лишаємо лише хеш (emailHash) для пошуку інструктора школою за email.
+const crypto = require('crypto');
+const emailHash = (e) => crypto.createHash('sha256').update(String(e).trim().toLowerCase()).digest('hex');
+async function moveInstrEmail(id, d) {
+  if (!d || typeof d.email !== 'string') return false;
+  const email = d.email.trim().toLowerCase();
+  const fs = admin.firestore();
+  if (email) await fs.collection('instructorPrivate').doc(id).set({ email }, { merge: true });
+  await fs.collection('instructors').doc(id).update({
+    email: admin.firestore.FieldValue.delete(),
+    emailHash: email ? emailHash(email) : admin.firestore.FieldValue.delete(),
+  });
+  return true;
+}
+exports.onInstructorEmail = onDocumentWritten(
+  { document: 'instructors/{id}', region: 'europe-west1' },
+  async event => {
+    const after = event.data.after?.exists ? event.data.after.data() : null;
+    if (!after) { await admin.firestore().collection('instructorPrivate').doc(event.params.id).delete().catch(() => {}); return; }
+    await moveInstrEmail(event.params.id, after);
+  }
+);
+// Разове/повторне прибирання (якщо тригер пропустив): раз на 30 хв разом з cleanupBoardPosts
+async function sweepInstrEmails() {
+  const snap = await admin.firestore().collection('instructors').where('email', '>=', '').get();
+  let n = 0;
+  for (const d of snap.docs) if (await moveInstrEmail(d.id, d.data())) n++;
+  if (n) console.log('sweepInstrEmails: перенесено email з анкет:', n);
+  // старі чати: email інструктора — з instructorPrivate (нижній регістр), uid — з анкети
+  const chats = await admin.firestore().collection('chats').get();
+  for (const c of chats.docs) await fixChatIdent(c.ref, c.data()).catch(() => {});
+}
+
+// Чат: uid і email інструктора — справжні (з анкети й instructorPrivate), а не ті, що прислав браузер.
+// Сайт учня email інструктора більше не знає — його дописує сервер, щоб інструктор бачив чат.
+async function fixChatIdent(ref, c) {
+    if (!c || !c.instrId) return;
+    const fs = admin.firestore();
+    const [i, p] = await Promise.all([fs.collection('instructors').doc(String(c.instrId)).get(), fs.collection('instructorPrivate').doc(String(c.instrId)).get()]);
+    if (!i.exists) return;
+    const want = { instrUserId: i.data().userId || null, instrEmail: (p.exists && p.data().email) || '' };
+    if ((c.instrUserId || null) === want.instrUserId && (c.instrEmail || '') === want.instrEmail) return;
+    await ref.update(want);
+}
+exports.onChatIdent = onDocumentWritten(
+  { document: 'chats/{chatId}', region: 'europe-west1' },
+  async event => {
+    if (!event.data.after?.exists) return;
+    await fixChatIdent(event.data.after.ref, event.data.after.data());
+  }
+);
+
 // Адмін отримує push коли подана нова анкета інструктора
 exports.onInstructorCreated = onDocumentCreated(
   { document: 'instructors/{id}', region: 'europe-west1' },
@@ -510,6 +564,7 @@ exports.cleanupBoardPosts = onSchedule(
     const leak = await admin.firestore().collection('instructors').where('calToken', '!=', '').get();
     for (const d of leak.docs) await d.ref.update({ calToken: admin.firestore.FieldValue.delete() });
     if (leak.size) console.log('cleanupBoardPosts: прибрано calToken з анкет:', leak.size);
+    await sweepInstrEmails().catch(e => console.error('sweepInstrEmails:', e.message));
     console.log(`cleanupBoardPosts: видалено ${removed} прострочених оголошень`);
   }
 );

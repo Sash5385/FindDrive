@@ -620,11 +620,22 @@ function listenInstructors() {
         });
       }
       _instrFirstSnap = false;
-      _instrCache = snap.docs.map(d => ({ id: d.id, ...d.data() }));
-      _renderInstrList();
+      _instrRaw = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+      _mergeInstrPrivate();
     },
     err => { document.getElementById('instr-list').innerHTML = '<div class="empty">Помилка завантаження</div>'; console.error(err); }
   );
+  // email інструкторів — у закритому instructorPrivate (сервер переносить його з анкети)
+  onSnapshot(collection(db, 'instructorPrivate'), snap => {
+    _instrPriv = Object.fromEntries(snap.docs.map(d => [d.id, d.data()]));
+    _mergeInstrPrivate();
+  }, err => console.error('instructorPrivate:', err));
+}
+let _instrRaw = null, _instrPriv = {};
+function _mergeInstrPrivate() {
+  if (!_instrRaw) return;
+  _instrCache = _instrRaw.map(d => ({ ...d, email: d.email || _instrPriv[d.id]?.email || '' }));
+  _renderInstrList();
 }
 
 // ===== ВОРОНКА =====

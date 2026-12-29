@@ -1817,7 +1817,7 @@ footer{background:var(--white);border-top:.5px solid var(--border);padding:52px 
     </div>
   </div>
   <div class="footer-bottom">
-    <div class="footer-copy">© 2025 FindDrive. Всі права захищено. <span class="footer-version" id="version-badge" title="Натисніть для оновлення сторінки">v24.06.433</span></div>
+    <div class="footer-copy">© 2025 FindDrive. Всі права захищено. <span class="footer-version" id="version-badge" title="Натисніть для оновлення сторінки">v24.06.434</span></div>
     <button class="problem-banner-btn" style="margin-right:60px" onclick="window._openProblemModal()">Виникли проблеми?</button>
   </div>
 </footer>
@@ -3882,15 +3882,21 @@ function _clearAdminChatBadges() {
 function listenChatBadge(uid, role) {
   if (_unsubChatBadge) { _unsubChatBadge(); _unsubChatBadge = null; }
   const unreadField = role === 'instructor' ? 'unreadByInstr' : 'unreadByStudent';
-  // instructor: query by email (instrEmail always set); student: query by uid
-  const userField = role === 'instructor' ? 'instrEmail' : 'studentId';
-  const userVal   = role === 'instructor' ? (auth.currentUser?.email || '') : uid;
-  if (!userVal) return;
+  // інструктор: чати за email (instrEmail — у нижньому регістрі, дописує сервер) і за uid; учень — за uid
+  const qs = role === 'instructor'
+    ? [auth.currentUser?.email && where('instrEmail', '==', auth.currentUser.email.toLowerCase()), where('instrUserId', '==', uid)].filter(Boolean)
+    : [where('studentId', '==', uid)];
+  if (!uid) return;
   let _prevUnread = {};
   let _firstSnap  = true;
-  _unsubChatBadge = onSnapshot(
-    query(collection(db, 'chats'), where(userField, '==', userVal)),
-    snap => {
+  const parts = qs.map(() => []);
+  const onPart = (k) => (snap) => { parts[k] = snap.docs; onAll(); };
+  const unsubs = qs.map((w, k) => onSnapshot(query(collection(db, 'chats'), w), onPart(k), () => {}));
+  _unsubChatBadge = () => unsubs.forEach(u => u());
+  function onAll() {
+    const byId = new Map(); parts.flat().forEach(d => byId.set(d.id, d));
+    const snap = { docs: [...byId.values()] };
+    {
       let total = 0;
       const newUnread = {};
       snap.docs.forEach(d => {
@@ -3910,9 +3916,8 @@ function listenChatBadge(uid, role) {
       _firstSnap  = false;
       _totalUnreadChats = total;
       _updateNavBadge();
-    },
-    () => {}
-  );
+    }
+  }
 }
 
 function updateNavBadge(count) {
@@ -4183,8 +4188,9 @@ function loadInstrChats(instr, container) {
   if (_unsubInstrChats)     { _unsubInstrChats();     _unsubInstrChats     = null; }
   if (_unsubInstrAdminChat) { _unsubInstrAdminChat(); _unsubInstrAdminChat = null; }
   container.innerHTML = '<div class="cab-empty"><i class="ti ti-loader"></i></div>';
-  const email = auth.currentUser?.email;
-  if (!email) return;
+  const email = (auth.currentUser?.email || '').toLowerCase();
+  const myUid = auth.currentUser?.uid;
+  if (!email && !myUid) return;
   let peerChats = [], adminChat = null, peerReady = false, adminReady = false;
   function render() {
     if (!peerReady || !adminReady) return;
@@ -4203,12 +4209,17 @@ function loadInstrChats(instr, container) {
     }).join('');
     container.innerHTML = adminRow + peerRows;
   }
-  // query by email — always stored in chat doc, works even if instrUserId is null
-  _unsubInstrChats = onSnapshot(
-    query(collection(db, 'chats'), where('instrEmail', '==', email)),
-    snap => { peerChats = snap.docs.map(d=>({id:d.id,...d.data()})).sort((a,b)=>(b.lastAt?.seconds||0)-(a.lastAt?.seconds||0)); peerReady = true; render(); },
-    () => { peerReady = true; render(); }
-  );
+  // Чати інструктора — за email (дописує сервер, нижній регістр) і за uid; обʼєднуємо
+  const qs = [email && where('instrEmail', '==', email), myUid && where('instrUserId', '==', myUid)].filter(Boolean);
+  const parts = qs.map(() => null);
+  const onPart = (k) => (snap) => {
+    parts[k] = snap.docs;
+    if (parts.some(p => p === null)) return;
+    const byId = new Map(); parts.flat().forEach(d => byId.set(d.id, { id: d.id, ...d.data() }));
+    peerChats = [...byId.values()].sort((a,b)=>(b.lastAt?.seconds||0)-(a.lastAt?.seconds||0)); peerReady = true; render();
+  };
+  const unsubs = qs.map((w, k) => onSnapshot(query(collection(db, 'chats'), w), onPart(k), () => { parts[k] = parts[k] || []; peerReady = true; render(); }));
+  _unsubInstrChats = () => unsubs.forEach(u => u());
   _unsubInstrAdminChat = onSnapshot(
     doc(db, 'adminChats', `instructor_${instr.id}`),
     snap => { adminChat = snap.exists() ? snap.data() : null; adminReady = true; render(); },
@@ -6152,7 +6163,9 @@ async function openSchoolCabinet(school) {
     const b = document.getElementById('sc-invite-btn');
     b.disabled = true; b.innerHTML = '<i class="ti ti-loader"></i>';
     try {
-      const snap = await getDocs(query(collection(db,'instructors'), where('email','==',email), where('status','==','approved')));
+      // email інструктора не публічний — шукаємо за його хешем (emailHash ставить сервер)
+      const hash = Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(email)))).map(x => x.toString(16).padStart(2, '0')).join('');
+      const snap = await getDocs(query(collection(db,'instructors'), where('emailHash','==',hash), where('status','==','approved')));
       if (snap.empty) {
         showToast('Не знайдено', 'Інструктора з таким email і активним профілем не знайдено', 'error');
       } else {
@@ -6926,9 +6939,17 @@ async function getMyInstrProfile(user) {
     if (!s1.empty) return _cacheAndReturn(s1.docs[0]);
   } catch(e) { console.warn('getMyInstrProfile userId query failed:', e?.code||e); }
 
-  // Query 2: by email (works after rules fix — email == token.email is verifiable by Firestore)
+  // Query 2: за email — він у закритому instructorPrivate (переносить сервер, у нижньому регістрі)
   if (!user.email) return null;
   const emailLower = user.email.toLowerCase();
+  try {
+    const p = await getDocs(query(collection(db,'instructorPrivate'),where('email','==',emailLower), limit(1)));
+    if (!p.empty) {
+      const d = await getDoc(doc(db, 'instructors', p.docs[0].id));
+      if (d.exists()) return _cacheAndReturn(d);
+    }
+  } catch(e) { console.warn('getMyInstrProfile private email query failed:', e?.code||e); }
+  // Старі анкети, де email ще в самій анкеті (до переносу сервером)
   try {
     const s2 = await getDocs(query(collection(db,'instructors'),where('email','==',user.email)));
     if (!s2.empty) return _cacheAndReturn(s2.docs[0]);
