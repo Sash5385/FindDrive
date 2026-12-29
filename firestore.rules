@@ -67,9 +67,10 @@ service cloud.firestore {
                || (request.auth != null && emailIs(resource.data.email));
       allow create: if request.resource.data.status == 'pending'
                     && safeId(docId)
-                    && noAdminFields()
+                    && noAdminFields() && numOk(request.resource.data)
                     && request.resource.data.get('id4Linked', false) != true;
-      allow update: if isAdmin()
+      allow update: if numOk(request.resource.data)
+                 && (isAdmin()
                  || (request.auth != null
                      && resource.data.userId == request.auth.uid
                      && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['status', 'id4Linked', 'rating', 'reviews', 'verified'])
@@ -92,7 +93,7 @@ service cloud.firestore {
                  || (request.auth != null
                      && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['schoolId'])
                      && request.resource.data.schoolId == null
-                     && isSchoolOwner(resource.data.schoolId));
+                     && isSchoolOwner(resource.data.schoolId)));
       allow delete: if isAdmin();
     }
 
@@ -109,8 +110,9 @@ service cloud.firestore {
                || resource.data.status == 'approved'
                || (request.auth != null && resource.data.userId == request.auth.uid)
                || (request.auth != null && emailIs(resource.data.email));
-      allow create: if request.resource.data.status == 'pending' && safeId(docId) && noAdminFields();
-      allow update: if isAdmin()
+      allow create: if request.resource.data.status == 'pending' && safeId(docId) && noAdminFields() && numOk(request.resource.data);
+      allow update: if numOk(request.resource.data)
+                 && (isAdmin()
                  || (request.auth != null
                      && resource.data.userId == request.auth.uid
                      && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['status', 'rating', 'reviews', 'verified']))
@@ -120,7 +122,7 @@ service cloud.firestore {
                  || (request.auth != null
                      && resource.data.userId == null
                      && emailIs(resource.data.email)
-                     && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['userId']));
+                     && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['userId'])));
       allow delete: if isAdmin();
     }
 
@@ -233,6 +235,14 @@ service cloud.firestore {
       return !request.resource.data.diff(resource.data).affectedKeys().hasAny(['schoolId'])
           || request.resource.data.schoolId == null
           || request.resource.data.schoolId == resource.data.get('schoolInvite', {}).get('schoolId', '-');
+    }
+    // Числові поля анкет — лише числа (або порожні): вони вставляються в HTML карток без лапок-екранування
+    function num(d, k) { return d.get(k, null) == null || d.get(k, null) is number; }
+    function hhmm(d, k) { return d.get(k, null) == null || (d.get(k, null) is string && d.get(k, null).matches('^([0-9]{2}:[0-9]{2})?$')); }
+    function numOk(d) {
+      return num(d, 'price') && num(d, 'experience') && num(d, 'lat') && num(d, 'lng') && num(d, 'lessonDuration')
+          && num(d, 'price_course') && num(d, 'price_extra') && num(d, 'rating') && num(d, 'reviews')
+          && hhmm(d, 'time_from') && hhmm(d, 'time_to') && hhmm(d, 'breakFrom') && hhmm(d, 'breakTo');
     }
     function bkFields(d) {
       return d.get('date', '') is string && d.get('date', '').matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')

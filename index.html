@@ -1817,7 +1817,7 @@ footer{background:var(--white);border-top:.5px solid var(--border);padding:52px 
     </div>
   </div>
   <div class="footer-bottom">
-    <div class="footer-copy">© 2025 FindDrive. Всі права захищено. <span class="footer-version" id="version-badge" title="Натисніть для оновлення сторінки">v24.06.432</span></div>
+    <div class="footer-copy">© 2025 FindDrive. Всі права захищено. <span class="footer-version" id="version-badge" title="Натисніть для оновлення сторінки">v24.06.433</span></div>
     <button class="problem-banner-btn" style="margin-right:60px" onclick="window._openProblemModal()">Виникли проблеми?</button>
   </div>
 </footer>
@@ -4855,12 +4855,12 @@ function buildCard(d, i, id) {
   // бейдж міг з'являтися, навіть якщо інструктор жодного разу не вмикав онлайн-запис.
   const isAvailToday = !!getDateAvail(d, _todayStr);
   const hasSlots = _instrHasUpcomingSlots(d);
-  return `<div class="instr-card" data-tags='${JSON.stringify(validTags)}' data-price="${d.price||0}" data-rating="${d.rating||0}" data-gearbox="${esc(d.gearbox||'')}" data-area="${esc((d.area||'').toLowerCase())}" data-instr-id="${esc(id||'')}" data-lat="${d.lat||''}" data-lng="${d.lng||''}" data-dist="" data-name="${esc((d.name||'').toLowerCase())}" data-experience="${d.experience||0}" data-verified="${d.verified?'1':''}" data-today="${isAvailToday?'1':''}" data-has-slots="${hasSlots?'1':''}">
+  return `<div class="instr-card" data-tags='${JSON.stringify(validTags)}' data-price="${Number(d.price)||0}" data-rating="${Number(d.rating)||0}" data-gearbox="${esc(d.gearbox||'')}" data-area="${esc((d.area||'').toLowerCase())}" data-instr-id="${esc(id||'')}" data-lat="${Number(d.lat)||''}" data-lng="${Number(d.lng)||''}" data-dist="" data-name="${esc((d.name||'').toLowerCase())}" data-experience="${Number(d.experience)||0}" data-verified="${d.verified?'1':''}" data-today="${isAvailToday?'1':''}" data-has-slots="${hasSlots?'1':''}">
     <div class="card-blob" style="background:${th.blob}"></div>
     <button class="card-fav${isFav?' on':''}" data-fav-id="${esc(id||'')}" onclick="window._toggleFav(this)" title="До обраних"><i class="ti ti-heart${isFav?'-filled':''}"></i></button>
     <div class="card-name-row">
       <div class="instr-name">${esc(d.name)}</div>
-      <div class="instr-meta"><i class="ti ti-star"></i>${d.rating ? ' '+d.rating+' · '+d.reviews+' відгуків' : ' Новий інструктор'}${d.experience ? ' · '+d.experience+' р.' : ''}</div>
+      <div class="instr-meta"><i class="ti ti-star"></i>${d.rating ? ' '+(Number(d.rating)||0)+' · '+(Number(d.reviews)||0)+' відгуків' : ' Новий інструктор'}${d.experience ? ' · '+d.experience+' р.' : ''}</div>
     </div>
     <div class="card-photo-wrap">
       ${d.carPhoto ? `<img class="card-car-ph" src="${esc(d.carPhoto)}" alt="">` : '<div class="card-car-empty"><img src="car-placeholder.svg" alt="Фото авто відсутнє"></div>'}
@@ -4878,7 +4878,7 @@ function buildCard(d, i, id) {
       ${isAvailToday ? '<span class="badge-today"><i class="ti ti-clock-check" style="font-size:9px"></i> Сьогодні доступний</span>' : ''}
       <div class="instr-tags">${tags.map(t=>`<span class="tag" style="${tagStyle(t)}">${esc(t)}</span>`).join('')}</div>
       <div class="instr-footer">
-        <div class="price">${d.price?d.price+' грн':'—'} <span>/ год</span></div>
+        <div class="price">${Number(d.price)?Number(d.price)+' грн':'—'} <span>/ год</span></div>
         <div style="display:flex;gap:6px;align-items:center">
           ${(d.lat && d.lng) ? `<button class="btn-map-pin" onclick="window._focusInstrMarker('${esc(id||'')}',event)" title="Показати на карті"><i class="ti ti-map-pin"></i></button>` : ''}
           <button class="btn-book" onclick="openInstrProfile('${esc(id||'')}')">Записатись</button>
@@ -5132,12 +5132,12 @@ function buildSchoolCard(d, id) {
       <div class="school-logo-wrap" style="${schoolLogoBoxStyle(d.logoShape)}">${d.logo ? `<img src="${esc(d.logo)}" alt="">` : `<i class="ti ti-building-store"></i>`}</div>
       <div style="min-width:0">
         <div class="instr-name" style="white-space:normal">${esc(d.name||'')}</div>
-        <div class="instr-meta"><i class="ti ti-star"></i>${d.rating ? ' '+d.rating+' · '+d.reviews+' відгуків' : ' Нова школа'}</div>
+        <div class="instr-meta"><i class="ti ti-star"></i>${d.rating ? ' '+(Number(d.rating)||0)+' · '+(Number(d.reviews)||0)+' відгуків' : ' Нова школа'}</div>
       </div>
     </div>
     <div class="school-branches">${branches.slice(0,4).map(b=>`<span class="tag">${esc(typeof b==='string'?b:(b.label||''))}</span>`).join('')}</div>
     <div class="instr-footer">
-      <div class="price">${d.price_course?d.price_course+' грн':(d.price_extra?'від '+d.price_extra+' грн':'—')} <span>${d.price_course?'/ курс':'/ год'}</span></div>
+      <div class="price">${Number(d.price_course)?Number(d.price_course)+' грн':(Number(d.price_extra)?'від '+Number(d.price_extra)+' грн':'—')} <span>${d.price_course?'/ курс':'/ год'}</span></div>
       <button class="btn-book" onclick="event.stopPropagation();openSchoolProfile('${esc(id||'')}')">Переглянути</button>
     </div>
   </div>`;
@@ -5545,7 +5545,7 @@ async function openSchoolProfile(id) {
     <div class="school-logo-wrap" style="${schoolLogoBoxStyle(d.logoShape, 64)}">${d.logo ? `<img src="${esc(d.logo)}" alt="">` : `<i class="ti ti-building-store"></i>`}</div>
     <div style="min-width:0">
       <div class="cab-title" style="white-space:normal">${esc(d.name||'')}</div>
-      <div class="instr-meta"><i class="ti ti-star"></i>${d.rating ? ' '+d.rating+' · '+d.reviews+' відгуків' : ' Нова школа'}</div>
+      <div class="instr-meta"><i class="ti ti-star"></i>${d.rating ? ' '+(Number(d.rating)||0)+' · '+(Number(d.reviews)||0)+' відгуків' : ' Нова школа'}</div>
     </div>`;
   const mapPts = branches.filter(b => typeof b === 'object' && b.lat);
   document.getElementById('school-prof-body').innerHTML = `
@@ -5553,8 +5553,8 @@ async function openSchoolProfile(id) {
     ${d.phone ? `<div style="font-size:13px;color:var(--text);margin-bottom:8px"><i class="ti ti-phone" style="color:var(--green)"></i> ${esc(d.phone)}</div>` : ''}
     ${d.website ? `<div style="font-size:13px;margin-bottom:10px"><i class="ti ti-world" style="color:var(--green)"></i> <a href="${esc(d.website)}" target="_blank" rel="noopener" style="color:var(--blue)">${esc(d.website.replace(/^https?:\/\//,''))}</a></div>` : ''}
     <div style="display:flex;gap:20px;margin-bottom:14px;flex-wrap:wrap">
-      ${d.price_course ? `<div class="price">${d.price_course} грн<span> / курс навчання</span></div>` : ''}
-      ${d.price_extra ? `<div class="price">${d.price_extra} грн<span> / год додаткове заняття</span></div>` : ''}
+      ${d.price_course ? `<div class="price">${Number(d.price_course)||0} грн<span> / курс навчання</span></div>` : ''}
+      ${d.price_extra ? `<div class="price">${Number(d.price_extra)||0} грн<span> / год додаткове заняття</span></div>` : ''}
       ${!d.price_course && !d.price_extra ? `<div class="price">— <span>/ год</span></div>` : ''}
     </div>
     ${d.about ? `<p style="font-size:13px;color:var(--text-muted);line-height:1.6;margin-bottom:18px">${esc(d.about)}</p>` : ''}
@@ -6431,7 +6431,7 @@ function renderBookingDates(box, instrId, d) {
     const mapEl = document.getElementById('bk-mp-map');
     if (mapEl) {
       if (active !== null && mps[active]) {
-        const pt = mps[active];
+        const pt = { lat: Number(mps[active].lat) || 0, lng: Number(mps[active].lng) || 0 };
         const bbox = `${(pt.lng-0.005).toFixed(5)},${(pt.lat-0.005).toFixed(5)},${(pt.lng+0.005).toFixed(5)},${(pt.lat+0.005).toFixed(5)}`;
         mapEl.innerHTML = `<iframe class="mp-preview-map" src="https://www.openstreetmap.org/export/embed.html?bbox=${bbox}&layer=mapnik&marker=${pt.lat},${pt.lng}" loading="lazy"></iframe>`;
       } else {
@@ -7518,7 +7518,8 @@ function openInstrProfile(id, mpIdx) {
     </div>
     ${mps.length ? `
       <div class="prof-sec"><span><i class="ti ti-map-pins" style="color:${col}"></i> Точки зустрічі</span></div>
-      <div class="prof-mp-list">${mps.map((mp,i)=>{
+      <div class="prof-mp-list">${mps.map((mp0,i)=>{
+        const mp = { ...mp0, lat: Number(mp0.lat) || 0, lng: Number(mp0.lng) || 0 }; // координати — лише числа (вставляються в href/onclick)
         const gmUrl = (mp.lat && mp.lng) ? `https://www.google.com/maps/dir/?api=1&destination=${mp.lat},${mp.lng}` : '';
         const navBtn = gmUrl ? `<a href="${gmUrl}" target="_blank" rel="noopener" class="prof-mp-nav" title="Прокласти маршрут" onclick="event.stopPropagation()"><i class="ti ti-navigation"></i></a>` : '';
         return `<div class="prof-mp-item" onclick="window._profMiniMapGoTo(${mp.lat},${mp.lng})"><div class="prof-mp-dot" style="background:${MP_COLORS[i%4]}"></div><span style="flex:1">${_esc(mp.label||'Точка '+(i+1))}</span>${navBtn}</div>`;
