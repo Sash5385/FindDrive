@@ -300,10 +300,18 @@ service cloud.firestore {
     }
 
     match /problems/{problemId} {
-      allow create: if request.resource.data.status == 'new'
+      // лише поля форми; uid/email — свої (не чужі), час — серверний
+      allow create: if request.resource.data.keys().hasOnly(['text', 'contact', 'userId', 'userEmail', 'status', 'createdAt'])
+                    && request.resource.data.status == 'new'
+                    && request.resource.data.createdAt == request.time
                     && request.resource.data.text is string
                     && request.resource.data.text.size() > 0
-                    && request.resource.data.text.size() < 3000;
+                    && request.resource.data.text.size() < 3000
+                    && optStr(request.resource.data.get('contact', null), 200)
+                    && (request.resource.data.get('userId', null) == null
+                        || (request.auth != null && request.resource.data.userId == request.auth.uid))
+                    && (request.resource.data.get('userEmail', null) == null
+                        || (request.auth != null && request.resource.data.userEmail == request.auth.token.get('email', '-')));
       allow read, update, delete: if isAdmin();
     }
 
