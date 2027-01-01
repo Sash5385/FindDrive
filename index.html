@@ -1821,7 +1821,7 @@ footer{background:var(--white);border-top:.5px solid var(--border);padding:52px 
     </div>
   </div>
   <div class="footer-bottom">
-    <div class="footer-copy">© <span id="copy-year">2027</span> FindDrive. Всі права захищено. <span class="footer-version" id="version-badge" title="Натисніть для оновлення сторінки">v24.06.440</span></div>
+    <div class="footer-copy">© <span id="copy-year">2027</span> FindDrive. Всі права захищено. <span class="footer-version" id="version-badge" title="Натисніть для оновлення сторінки">v24.06.441</span></div>
     <button class="problem-banner-btn" style="margin-right:60px" onclick="window._openProblemModal()">Виникли проблеми?</button>
   </div>
 </footer>
@@ -4891,7 +4891,7 @@ function buildCard(d, i, id) {
       ${d.verified ? '<span class="badge-verified" style="margin-bottom:6px;display:inline-flex"><i class="ti ti-shield-check" style="font-size:9px"></i> Верифіковано</span><br>' : ''}
       <div class="badge-dist"><i class="ti ti-map-pin"></i> ${esc(d.area || window._firstMpLabel?.(d) || '—')}<span class="badge-km"></span></div>
       ${isAvailToday ? '<span class="badge-today"><i class="ti ti-clock-check" style="font-size:9px"></i> Сьогодні доступний</span>' : ''}
-      <div class="instr-tags">${tags.map(t=>`<span class="tag" style="${tagStyle(t)}">${esc(t)}</span>`).join('')}</div>
+      <div class="instr-tags">${tags.slice(0, 4).map(t=>`<span class="tag" style="${tagStyle(t)}">${esc(t)}</span>`).join('')}${tags.length > 4 ? `<span class="tag" style="background:#eef1ef;color:#5f6b63;border-color:#dfe4e0" title="${esc(tags.slice(4).join(', '))}">+${tags.length - 4}</span>` : ''}</div>
       <div class="instr-footer">
         <div class="price">${Number(d.price)?Number(d.price)+' грн':'—'} <span>/ год</span></div>
         <div style="display:flex;gap:6px;align-items:center">
