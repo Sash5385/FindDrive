@@ -266,6 +266,10 @@
       if (window._errSink) window._errSink(rec); else window._errQueue.push(rec);
     } catch (_) {}
   };
+  // рік у підвалі — поточний (щоб не застарівав щороку)
+  document.addEventListener('DOMContentLoaded', function () {
+    var cy = document.getElementById('copy-year'); if (cy) cy.textContent = new Date().getFullYear();
+  });
   window._logErr = function(context, e) {
     console.error('[' + context + ']', e);
     window._ga('js_error', { context: context, message: String((e && e.message) || e || '').slice(0, 150) });
@@ -1817,7 +1821,7 @@ footer{background:var(--white);border-top:.5px solid var(--border);padding:52px 
     </div>
   </div>
   <div class="footer-bottom">
-    <div class="footer-copy">© 2025 FindDrive. Всі права захищено. <span class="footer-version" id="version-badge" title="Натисніть для оновлення сторінки">v24.06.438</span></div>
+    <div class="footer-copy">© <span id="copy-year">2027</span> FindDrive. Всі права захищено. <span class="footer-version" id="version-badge" title="Натисніть для оновлення сторінки">v24.06.439</span></div>
     <button class="problem-banner-btn" style="margin-right:60px" onclick="window._openProblemModal()">Виникли проблеми?</button>
   </div>
 </footer>
