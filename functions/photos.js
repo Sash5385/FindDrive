@@ -83,14 +83,24 @@ async function dropDocFiles(col, id) {
 
 // Разовий/періодичний прохід по наявних документах (з cleanupBoardPosts)
 async function sweepPhotos(limit = 40) {
+  // Читаємо лише документи, де фото ще лежить у самій картці (запит за префіксом рядка),
+  // а не всі анкети/відгуки — щоб регулярний прохід не з'їдав ліміт читань Firestore.
+  // Без сховища WebP уже стиснуті — їх не беремо (лише JPEG/PNG).
+  const prefixes = (await bucketReady()) ? ['data:image/'] : ['data:image/jpeg', 'data:image/png'];
+  const seen = new Set();
   let n = 0;
   for (const col of Object.keys(FIELDS)) {
-    const snap = await admin.firestore().collection(col).get();
-    for (const d of snap.docs) {
-      if (n >= limit) return n;
-      const data = d.data();
-      if (!FIELDS[col].some(f => typeof data[f] === 'string' && data[f].startsWith('data:'))) continue;
-      try { if (await processDoc(col, d.id, data, null)) n++; } catch (e) { console.error('sweepPhotos', col, d.id, e.message); }
+    for (const f of FIELDS[col]) {
+      for (const pre of prefixes) {
+        const end = pre.slice(0, -1) + String.fromCharCode(pre.charCodeAt(pre.length - 1) + 1);
+        const snap = await admin.firestore().collection(col).where(f, '>=', pre).where(f, '<', end).limit(limit).get();
+        for (const d of snap.docs) {
+          if (n >= limit) return n;
+          if (seen.has(col + '/' + d.id)) continue;
+          seen.add(col + '/' + d.id);
+          try { if (await processDoc(col, d.id, d.data(), null)) n++; } catch (e) { console.error('sweepPhotos', col, d.id, e.message); }
+        }
+      }
     }
   }
   return n;

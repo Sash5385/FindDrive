@@ -258,9 +258,7 @@ async function sweepInstrEmails() {
   const ss = await admin.firestore().collection('schools').where('email', '>=', '').get();
   for (const d of ss.docs) if (await moveInstrEmail(d.id, d.data(), 'schools')) n++;
   if (n) console.log('sweepInstrEmails: перенесено email з анкет:', n);
-  // старі чати: email інструктора — з instructorPrivate (нижній регістр), uid — з анкети
-  const chats = await admin.firestore().collection('chats').get();
-  for (const c of chats.docs) await fixChatIdent(c.ref, c.data()).catch(() => {});
+  // старі чати вже виправлено (разовий прохід); нові виправляє onChatIdent при кожному записі
 }
 
 // Фото в анкетах/відгуках: стискаємо і (якщо ввімкнено Storage) переносимо туди — у документі лишається посилання
