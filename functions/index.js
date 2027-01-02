@@ -7,6 +7,8 @@ const functionsV1 = require('firebase-functions/v1');
 const admin = require('firebase-admin');
 // Міст FindDrive ⇄ ID4Drive (синхронізація слотів і броней)
 const id4Bridge = require('./id4Bridge');
+// Фото анкет: стискання + перенос у Storage (див. photos.js)
+const photos = require('./photos');
 
 admin.initializeApp();
 
@@ -259,6 +261,19 @@ async function sweepInstrEmails() {
   // старі чати: email інструктора — з instructorPrivate (нижній регістр), uid — з анкети
   const chats = await admin.firestore().collection('chats').get();
   for (const c of chats.docs) await fixChatIdent(c.ref, c.data()).catch(() => {});
+}
+
+// Фото в анкетах/відгуках: стискаємо і (якщо ввімкнено Storage) переносимо туди — у документі лишається посилання
+for (const [name, col] of [['onInstructorPhotos', 'instructors'], ['onSchoolPhotos', 'schools'], ['onReviewPhotos', 'reviews']]) {
+  exports[name] = onDocumentWritten(
+    { document: `${col}/{id}`, region: 'europe-west1', memory: '512MiB' },
+    async event => {
+      const before = event.data.before?.exists ? event.data.before.data() : null;
+      const after = event.data.after?.exists ? event.data.after.data() : null;
+      if (!after) { await photos.dropDocFiles(col, event.params.id); return; }
+      await photos.processDoc(col, event.params.id, after, before);
+    }
+  );
 }
 
 // Чат: uid і email інструктора — справжні (з анкети й instructorPrivate), а не ті, що прислав браузер.
@@ -578,6 +593,8 @@ exports.cleanupBoardPosts = onSchedule(
     for (const d of leak.docs) await d.ref.update({ calToken: admin.firestore.FieldValue.delete() });
     if (leak.size) console.log('cleanupBoardPosts: прибрано calToken з анкет:', leak.size);
     await sweepInstrEmails().catch(e => console.error('sweepInstrEmails:', e.message));
+    const ph = await photos.sweepPhotos().catch(e => (console.error('sweepPhotos:', e.message), 0));
+    if (ph) console.log('cleanupBoardPosts: оброблено фото в анкетах:', ph);
     console.log(`cleanupBoardPosts: видалено ${removed} прострочених оголошень`);
   }
 );

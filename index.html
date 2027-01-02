@@ -1886,7 +1886,7 @@ footer{background:var(--white);border-top:.5px solid var(--border);padding:52px 
     </div>
   </div>
   <div class="footer-bottom">
-    <div class="footer-copy">© <span id="copy-year">2027</span> FindDrive. Всі права захищено. <span class="footer-version" id="version-badge" title="Натисніть для оновлення сторінки">v24.06.442</span></div>
+    <div class="footer-copy">© <span id="copy-year">2027</span> FindDrive. Всі права захищено. <span class="footer-version" id="version-badge" title="Натисніть для оновлення сторінки">v24.06.443</span></div>
     <button class="problem-banner-btn" style="margin-right:60px" onclick="window._openProblemModal()">Виникли проблеми?</button>
   </div>
 </footer>
@@ -4570,7 +4570,10 @@ function _showPhotoCrop(file, onConfirm, opts) {
     const rw = outW / CW, rh = outH / CH;
     octx.drawImage(img, ox * rw, oy * rh, img.width * scale * rw, img.height * scale * rh);
     modal.style.display = 'none';
-    onConfirm(out.toDataURL('image/jpeg', 0.88));
+    // WebP легший за JPEG удвічі; Safari WebP не кодує (віддає PNG) — тоді JPEG 0.8
+    let url = out.toDataURL('image/webp', 0.8);
+    if (!url.startsWith('data:image/webp')) url = out.toDataURL('image/jpeg', 0.8);
+    onConfirm(url);
   };
 
   img.src = url;
